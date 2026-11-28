@@ -109,7 +109,7 @@ export function useEntityMeshRenderer({
       lastSync.templates !== templates ||
       lastSync.templateAtlases !== templateAtlases ||
       lastSync.textureRevision !== textureRevision ||
-      lastSync.customRenderContext !== customRenderContext ||
+      lastSync.customRenderContext !== (customRenderContext ?? null) ||
       lastSync.parallaxOrigin !== parallaxOriginNormalized ||
       lastSync.parallaxActive !== parallaxPreviewActive;
     const finishPlacementMetric = lastSync.entities !== scene.entities && !isManipulatingEntity
@@ -120,8 +120,8 @@ export function useEntityMeshRenderer({
     if (
       lastSync.entities !== scene.entities ||
       lastSync.templates !== templates ||
-      lastSync.customRenderContext?.characters !== customRenderContext?.characters ||
-      lastSync.customRenderContext?.items !== customRenderContext?.items ||
+      // Custom render data and per-entity layer toggles change composite sizes.
+      lastSync.customRenderContext !== (customRenderContext ?? null) ||
       lastSync.zAxisDirection !== scene.properties.zAxisDirection
     ) {
       bucketManager.clear();
@@ -520,7 +520,8 @@ export function useEntityMeshRenderer({
         if (preview.flipY !== undefined) simulatedEntity.flipY = preview.flipY;
         if (preview.hide !== undefined) simulatedEntity.hide = preview.hide;
 
-        let template = resolveEntityRenderTemplate(simulatedEntity, templates, customRenderContext);
+        // Preview fields never affect template resolution; the stored entity keeps the template cache warm.
+        let template = resolveEntityRenderTemplate(originalEntity, templates, customRenderContext);
         if (template && (preview.scaleX !== undefined || preview.scaleY !== undefined || preview.blendMode !== undefined || preview.diffuseColor !== undefined)) {
           template = {
             ...template,

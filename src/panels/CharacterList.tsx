@@ -1,27 +1,9 @@
 import { useMemo, useState } from "react";
 import { useSceneStore } from "../store/sceneStore";
 import { ViewModeToggle } from "../components/ViewModeToggle";
-import type { CharacterObject } from "../types";
+import { usePersistedViewMode } from "../components/usePersistedViewMode";
+import { getCharacterBodySprite } from "../utils/character";
 import { resolveImageUrl } from "../utils/resolveImageUrl";
-
-const ACTIVE_CHARACTER_VIEW_MODE_KEY = "ethanon_character_view_mode";
-
-function getSavedCharacterViewMode(): "grid" | "list" {
-  const saved = localStorage.getItem(ACTIVE_CHARACTER_VIEW_MODE_KEY);
-  return saved === "list" || saved === "grid" ? saved : "grid";
-}
-
-function getCharacterBodySprite(
-  objects: CharacterObject[] | undefined,
-): string | null {
-  const characterInfo = objects?.find(
-    (object) => object.name.toLowerCase() === "character",
-  );
-  const bodySprite = characterInfo?.properties.bodySprite;
-  return typeof bodySprite === "string" && bodySprite.trim()
-    ? bodySprite.trim()
-    : null;
-}
 
 interface CharacterThumbnailProps {
   imageUrl: string | null;
@@ -65,24 +47,38 @@ export function CharacterList() {
   const projectName = useSceneStore((s) => s.projectName);
   const projectCharacters = useSceneStore((s) => s.projectCharacters);
   const templateImageUrls = useSceneStore((s) => s.templateImageUrls);
-  const [viewMode, setViewMode] = useState<"grid" | "list">(
-    getSavedCharacterViewMode,
+  const [viewMode, handleSetViewMode] = usePersistedViewMode(
+    "ethanon_character_view_mode",
   );
   const [searchQuery, setSearchQuery] = useState("");
 
-  const handleSetViewMode = (mode: "grid" | "list") => {
-    setViewMode(mode);
-    localStorage.setItem(ACTIVE_CHARACTER_VIEW_MODE_KEY, mode);
-  };
+  // Display data shared by the grid and list views, computed once per character.
+  const rows = useMemo(
+    () =>
+      projectCharacters.map((character) => {
+        const lastSlash = character.relativePath.lastIndexOf("/");
+        return {
+          character,
+          cleanName:
+            character.name.replace(/\.character$/i, "") || character.name,
+          dirPrefix:
+            lastSlash !== -1
+              ? character.relativePath.slice(0, lastSlash + 1)
+              : "/",
+          imageUrl: resolveImageUrl(
+            templateImageUrls,
+            getCharacterBodySprite(character.objects),
+          ),
+        };
+      }),
+    [projectCharacters, templateImageUrls],
+  );
 
   const filteredCharacters = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return projectCharacters;
+    if (!query) return rows;
 
-    return projectCharacters.filter((character) => {
-      const cleanName =
-        character.name.replace(/\.character$/i, "") || character.name;
-
+    return rows.filter(({ character, cleanName }) => {
       const matchObject = character.objects?.[0]?.name
         .toLowerCase()
         .includes(query);
@@ -94,7 +90,7 @@ export function CharacterList() {
         Boolean(matchObject)
       );
     });
-  }, [projectCharacters, searchQuery]);
+  }, [rows, searchQuery]);
 
   if (!projectName) {
     return (
@@ -143,16 +139,7 @@ export function CharacterList() {
           </div>
         ) : viewMode === "grid" ? (
           <div className="grid gap-2 grid-auto-scenes">
-            {filteredCharacters.map((character) => {
-              const lastSlash = character.relativePath.lastIndexOf("/");
-              const dirPrefix =
-                lastSlash !== -1
-                  ? character.relativePath.slice(0, lastSlash + 1)
-                  : "/";
-              const cleanName =
-                character.name.replace(/\.character$/i, "") || character.name;
-              const bodySprite = getCharacterBodySprite(character.objects);
-              const imageUrl = resolveImageUrl(templateImageUrls, bodySprite);
+            {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
               return (
                 <div
                   key={character.relativePath}
@@ -174,16 +161,7 @@ export function CharacterList() {
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            {filteredCharacters.map((character) => {
-              const lastSlash = character.relativePath.lastIndexOf("/");
-              const dirPrefix =
-                lastSlash !== -1
-                  ? character.relativePath.slice(0, lastSlash + 1)
-                  : "/";
-              const cleanName =
-                character.name.replace(/\.character$/i, "") || character.name;
-              const bodySprite = getCharacterBodySprite(character.objects);
-              const imageUrl = resolveImageUrl(templateImageUrls, bodySprite);
+            {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
               return (
                 <div
                   key={character.relativePath}

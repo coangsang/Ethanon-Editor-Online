@@ -3,7 +3,7 @@ import type { EntityInstance, EntityTemplate, ProjectCharacterEntry, ProjectItem
 import { resolveEntityTemplate } from '../../utils/entityTemplate';
 import type { CharacterRenderField } from '../../utils/entityCustomRenderSettings';
 import { getEntityCustomLabel, getEntityCustomRenderer, resolveEntityRenderTemplate, getCharacterOverlayLayers } from '../entityCustomRender';
-import { findItemSprite, getCharacterEquippedItems, getCharacterEntityInfo, type CharacterEntityInfo } from '../../utils/character';
+import { findItemSprite, getCharacterBodySprite, getCharacterEquippedItems, getCharacterEntityInfo, type CharacterEntityInfo } from '../../utils/character';
 
 function entity(entityName: string, customData: EntityInstance['customData'] = []): EntityInstance {
   return {
@@ -159,6 +159,27 @@ describe('findItemSprite', () => {
     expect(findItemSprite('missing', items)).toBeNull();
     expect(findItemSprite('alien0', [items[0]])).toBe('other.png');
   });
+
+  it('applies the npc-head.enml order to equipped item references too', () => {
+    const items = [
+      item('a-other.enml', [{ name: 'armorA', properties: { name: 'leather', type: 'armor', sprite: 'other.png' } }]),
+      item('npc-head.enml', [{ name: 'armorB', properties: { name: 'leather', type: 'armor', sprite: 'head.png' } }]),
+    ];
+    const equipped = getCharacterEquippedItems([{ name: 'equippedItem0', properties: { reference: 'leather' } }], items);
+    expect(equipped.map(e => e.sprite)).toEqual(['head.png']);
+    // The cached search order belongs to each items array, not shared between them.
+    expect(getCharacterEquippedItems([{ name: 'equippedItem0', properties: { reference: 'leather' } }], [items[0]])
+      .map(e => e.sprite)).toEqual(['other.png']);
+  });
+});
+
+describe('getCharacterBodySprite', () => {
+  it('reads the trimmed bodySprite of the exact `character` block, like the viewport', () => {
+    expect(getCharacterBodySprite([{ name: 'character', properties: { bodySprite: ' body.png ' } }])).toBe('body.png');
+    expect(getCharacterBodySprite([{ name: 'Character', properties: { bodySprite: 'body.png' } }])).toBeNull();
+    expect(getCharacterBodySprite([{ name: 'character', properties: { bodySprite: '  ' } }])).toBeNull();
+    expect(getCharacterBodySprite(undefined)).toBeNull();
+  });
 });
 
 describe('getCharacterEntityInfo eyes', () => {
@@ -281,6 +302,12 @@ describe('getCharacterEntityInfo bodyColor', () => {
     expect(colorOf(4284590503)).toBe(0x61a9a7);
     expect(colorOf('4284590503')).toBe(0x61a9a7);
     expect(colorOf(16774355)).toBe(0xfff4d3);
+  });
+
+  it('reads a signed 32-bit color like its uint form', () => {
+    // 0xFF61A9A7 as a signed int is -10376793.
+    expect(colorOf(-10376793)).toBe(0x61a9a7);
+    expect(colorOf(-1)).toBeNull();
   });
 
   it('is null when absent, invalid, or white (no tint)', () => {

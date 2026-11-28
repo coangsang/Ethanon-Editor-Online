@@ -253,12 +253,13 @@ export function resolveEntityRenderTemplate(
   templates: Record<string, EntityTemplate>,
   context?: EntityCustomRenderContext,
 ): RenderTemplate | null {
-  const base = resolveEntityTemplate(entity, templates);
-  if (!context) return base;
-  if (context.settings?.[entity.editorEntityUID]?.enabled === false)
-    return base;
-  const renderer = getEntityCustomRenderer(entity.entityName);
-  if (!renderer) return base;
+  const renderer = context ? getEntityCustomRenderer(entity.entityName) : null;
+  if (
+    !context ||
+    !renderer ||
+    context.settings?.[entity.editorEntityUID]?.enabled === false
+  )
+    return resolveEntityTemplate(entity, templates);
 
   let byEntity = renderTemplateCache.get(context);
   const cached = byEntity?.get(entity);
@@ -266,6 +267,7 @@ export function resolveEntityRenderTemplate(
     return cached.result;
   }
 
+  const base = resolveEntityTemplate(entity, templates);
   const result = computeCustomRenderTemplate(entity, base, renderer, context);
   if (!byEntity) {
     byEntity = new WeakMap();

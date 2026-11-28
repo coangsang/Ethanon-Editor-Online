@@ -1,13 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { ViewModeToggle } from '../components/ViewModeToggle';
-
-const ACTIVE_PREFAB_VIEW_MODE_KEY = 'ethanon_prefab_view_mode';
-
-function getSavedPrefabViewMode(): 'grid' | 'list' {
-  const saved = localStorage.getItem(ACTIVE_PREFAB_VIEW_MODE_KEY);
-  return saved === 'list' || saved === 'grid' ? saved : 'grid';
-}
+import { usePersistedViewMode } from '../components/usePersistedViewMode';
 
 export function PrefabList() {
   const projectName = useSceneStore(s => s.projectName);
@@ -16,13 +10,8 @@ export function PrefabList() {
   const setPlacingPrefab = useSceneStore(s => s.setPlacingPrefab);
   const prefabThumbnailUrls = useSceneStore(s => s.prefabThumbnailUrls);
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(getSavedPrefabViewMode);
+  const [viewMode, handleSetViewMode] = usePersistedViewMode('ethanon_prefab_view_mode');
   const [searchQuery, setSearchQuery] = useState('');
-
-  const handleSetViewMode = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    localStorage.setItem(ACTIVE_PREFAB_VIEW_MODE_KEY, mode);
-  };
 
   const filteredPrefabs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

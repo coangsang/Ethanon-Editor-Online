@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProjectSpriteItem } from '../types';
 import { useSceneStore } from '../store/sceneStore';
 import { ViewModeToggle } from '../components/ViewModeToggle';
+import { usePersistedViewMode } from '../components/usePersistedViewMode';
 
 const GRID_CARD_HEIGHT = 110;
 const GRID_ROW_HEIGHT = 118;
@@ -154,10 +155,7 @@ export function SpriteList({ onToggleCollapse, headerMode = 'standalone', onSele
   const setPlacingTemplate = useSceneStore(s => s.setPlacingTemplate);
   const loadTemplates = useSceneStore(s => s.loadTemplates);
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
-    const saved = localStorage.getItem('ethanon_sprite_view_mode');
-    return (saved === 'list' || saved === 'grid') ? saved : 'grid';
-  });
+  const [viewMode, handleSetViewMode] = usePersistedViewMode('ethanon_sprite_view_mode');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedSprite, setHighlightedSprite] = useState<string | null>(null);
@@ -199,11 +197,6 @@ export function SpriteList({ onToggleCollapse, headerMode = 'standalone', onSele
       await loadTemplates(e.target.files);
       e.target.value = '';
     }
-  };
-
-  const handleSetViewMode = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    localStorage.setItem('ethanon_sprite_view_mode', mode);
   };
 
   /* Filter and search sprites */

@@ -3,6 +3,7 @@ import type { EntityTemplate } from '../types';
 import { useSceneStore } from '../store/sceneStore';
 import { resolveImageUrl } from '../utils/resolveImageUrl';
 import { ViewModeToggle } from '../components/ViewModeToggle';
+import { usePersistedViewMode } from '../components/usePersistedViewMode';
 
 const PING_HIGHLIGHT_MS = 1200;
 const GRID_CARD_HEIGHT = 96;
@@ -164,10 +165,7 @@ export function EntityList({ onToggleCollapse, headerMode = 'standalone' }: Enti
   const templateImageUrls = useSceneStore(s => s.templateImageUrls);
   const pingTemplateRequest = useSceneStore(s => s.pingTemplateRequest);
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
-    const saved = localStorage.getItem('ethanon_entity_view_mode');
-    return (saved === 'list' || saved === 'grid') ? saved : 'grid';
-  });
+  const [viewMode, handleSetViewMode] = usePersistedViewMode('ethanon_entity_view_mode');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedTemplate, setHighlightedTemplate] = useState<string | null>(null);
@@ -220,11 +218,6 @@ export function EntityList({ onToggleCollapse, headerMode = 'standalone' }: Enti
       await loadTemplates(e.target.files);
       e.target.value = '';
     }
-  };
-
-  const handleSetViewMode = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    localStorage.setItem('ethanon_entity_view_mode', mode);
   };
 
   /* Memoized sorting and filtering */

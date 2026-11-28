@@ -138,7 +138,6 @@ interface SceneStore {
   scenesHandle: ProjectDirectoryHandle | null;
   entitiesHandle: ProjectDirectoryHandle | null;
   prefabsHandle: ProjectDirectoryHandle | null;
-  npcsHandle: ProjectDirectoryHandle | null;
   projectScenes: ProjectSceneEntry[];
   projectPrefabs: ProjectPrefabEntry[];
   projectCharacters: ProjectCharacterEntry[];
@@ -282,7 +281,6 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   scenesHandle: null,
   entitiesHandle: null,
   prefabsHandle: null,
-  npcsHandle: null,
   projectScenes: [],
   projectPrefabs: [],
   projectCharacters: [],
@@ -480,7 +478,6 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         scenesHandle: project.scenesHandle,
         entitiesHandle: project.entitiesHandle,
         prefabsHandle: project.prefabsHandle,
-        npcsHandle: project.npcsHandle,
         projectScenes: project.scenes,
         projectPrefabs: project.prefabs,
         projectCharacters: project.characters,
@@ -544,7 +541,6 @@ export const useSceneStore = create<SceneStore>((set, get) => {
 
       set({
         prefabsHandle: rescanned.prefabsHandle,
-        npcsHandle: rescanned.npcsHandle,
         templates: rescanned.templates,
         templateImageUrls: rescanned.templateImageUrls,
         templateAtlases: rescanned.templateAtlases,

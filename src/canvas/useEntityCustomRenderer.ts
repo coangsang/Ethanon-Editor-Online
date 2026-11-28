@@ -1,8 +1,6 @@
 /* eslint react-hooks/immutability: off */
-import { createElement, useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import * as PIXI from 'pixi.js';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { Heart } from 'lucide-react';
 import type { ProjectCharacterEntry, SceneData } from '../types';
 import { transformEventBus } from '../store/TransformEventBus';
 import { ATTACK_MINIMUM_DISTANCE_COLOR, FIELD_OF_VIEW_COLOR, getCharacterRenderInfo } from './entityCustomRender';
@@ -24,7 +22,8 @@ const LABEL_GAP_PX = 2;
 const HEART_SIZE_PX = 12;
 // An angle guide only: fieldOfView does not supply a sight distance.
 const FIELD_OF_VIEW_RADIUS = 80;
-const HEART_SVG = renderToStaticMarkup(createElement(Heart, { color: '#ffffff', fill: '#ffffff' }));
+// lucide `Heart` (white fill and stroke), inlined so the client bundle does not need react-dom/server.
+const HEART_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>';
 
 /**
  * Draws entity-name based labels, attack distances, and view angles in screen

@@ -1,13 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { ViewModeToggle } from '../components/ViewModeToggle';
-
-const ACTIVE_SCENE_VIEW_MODE_KEY = 'ethanon_scene_view_mode';
-
-function getSavedSceneViewMode(): 'grid' | 'list' {
-  const saved = localStorage.getItem(ACTIVE_SCENE_VIEW_MODE_KEY);
-  return saved === 'list' || saved === 'grid' ? saved : 'grid';
-}
+import { usePersistedViewMode } from '../components/usePersistedViewMode';
 
 export function SceneList() {
   const projectName = useSceneStore(s => s.projectName);
@@ -16,15 +10,10 @@ export function SceneList() {
   const projectStatus = useSceneStore(s => s.projectStatus);
   const openProjectScene = useSceneStore(s => s.openProjectScene);
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(getSavedSceneViewMode);
+  const [viewMode, handleSetViewMode] = usePersistedViewMode('ethanon_scene_view_mode');
   const [searchQuery, setSearchQuery] = useState('');
 
   const projectBusy = projectStatus === 'loading' || projectStatus === 'saving';
-
-  const handleSetViewMode = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    localStorage.setItem(ACTIVE_SCENE_VIEW_MODE_KEY, mode);
-  };
 
   const filteredScenes = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

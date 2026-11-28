@@ -105,6 +105,81 @@ describe('useViewportTextures transactional commits', () => {
     expect(pixiAssets.load).toHaveBeenCalledTimes(2);
   });
 
+  it('destroys composites that are no longer on stage on the next frame', async () => {
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callbacks.set(++nextId, callback);
+      return nextId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id));
+    const flushFrames = () => act(() => {
+      const pending = [...callbacks.values()];
+      callbacks.clear();
+      pending.forEach(callback => callback(performance.now()));
+    });
+    const context = { drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), fillRect: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    const body = { uid: 1, width: 20, height: 40, frame: { x: 0, y: 0, width: 20, height: 40 }, source: { resource: {} } };
+    pixiAssets.load.mockResolvedValue(body);
+    const refs = createTextureRefs();
+    const stage = { children: [] as Array<{ texture: unknown; children: never[] }> };
+    refs.appRef = { current: { stage } } as unknown as ViewportRefs['appRef'];
+    const { result } = renderHook(() => useViewportTextures(hookProps(refs, 'body-url')));
+    await waitFor(() => expect(result.current.textureRevision).toBe(1));
+    flushFrames();
+
+    const tinted = { ...template, compositeBaseColor: 0xff0000 };
+    const hidden = { ...template, compositeBaseHidden: true };
+    const kept = result.current.getRenderFrame(tinted, 0);
+    const dropped = result.current.getRenderFrame(hidden, 0);
+    // The same template object reuses its composite without rebuilding it.
+    expect(result.current.getRenderFrame(tinted, 0)).toBe(kept);
+    stage.children.push({ texture: kept.texture, children: [] });
+    flushFrames();
+
+    expect((dropped.texture as unknown as { destroy: ReturnType<typeof vi.fn> }).destroy).toHaveBeenCalledWith(true);
+    expect((kept.texture as unknown as { destroy: ReturnType<typeof vi.fn> }).destroy).not.toHaveBeenCalled();
+    expect(result.current.getRenderFrame(tinted, 0)).toBe(kept);
+    // A swept composite is rebuilt on demand instead of returning a destroyed texture.
+    expect(result.current.getRenderFrame(hidden, 0).texture).not.toBe(dropped.texture);
+  });
+
+  it('disposes retired textures after a frame limit even if the stage never releases them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callbacks.set(++nextId, callback);
+      return nextId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id));
+    const flushFrames = (count: number) => act(() => {
+      for (let i = 0; i < count; i++) {
+        const pending = [...callbacks.values()];
+        callbacks.clear();
+        pending.forEach(callback => callback(performance.now()));
+      }
+    });
+    const oldTexture = { source: {} };
+    pixiAssets.load.mockImplementation(({ src }: { src: string }) =>
+      Promise.resolve(src === 'old-url' ? oldTexture : { source: {} }));
+    const refs = createTextureRefs();
+    refs.appRef = { current: { stage: { children: [{ texture: oldTexture, children: [] }] } } } as unknown as ViewportRefs['appRef'];
+    const { rerender } = renderHook(props => useViewportTextures(props), {
+      initialProps: hookProps(refs, 'old-url'),
+    });
+    await waitFor(() => expect(refs.baseTextureMapRef.current.get('hero.png')).toBe(oldTexture));
+    rerender(hookProps(refs, 'new-url'));
+    await waitFor(() => expect(refs.baseTextureMapRef.current.get('hero.png')).not.toBe(oldTexture));
+
+    flushFrames(10);
+    expect(pixiAssets.unload).not.toHaveBeenCalledWith('old-url');
+    flushFrames(300);
+    await waitFor(() => expect(pixiAssets.unload).toHaveBeenCalledWith('old-url'));
+    expect(callbacks.size).toBe(0);
+  });
+
   it.each(['frame', 'particle', 'independent frame'])(
     'keeps retired textures alive while a %s on stage still uses them',
     async kind => {

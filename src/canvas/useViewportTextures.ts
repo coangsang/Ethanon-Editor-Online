@@ -80,6 +80,24 @@ function stageUsesRetiredTextures(
   return false;
 }
 
+/**
+ * Frames to wait for retired textures to leave the stage before disposing them
+ * anyway, so an object that is never re-synced cannot keep the check running.
+ */
+const MAX_DEFERRED_CLEANUP_FRAMES = 300;
+
+function collectStageTextures(stage: PIXI.Container): Set<PIXI.Texture> {
+  const textures = new Set<PIXI.Texture>();
+  const pending: PIXI.Container[] = [stage];
+  while (pending.length > 0) {
+    const object = pending.pop()!;
+    const texture = 'texture' in object ? object.texture as PIXI.Texture | null : null;
+    if (texture) textures.add(texture);
+    pending.push(...object.children);
+  }
+  return textures;
+}
+
 type UseViewportTexturesParams = {
   refs: ViewportRefs;
   sceneEntities: ReturnType<typeof import('../store/sceneStore').useSceneStore.getState>['scene']['entities'];
@@ -108,6 +126,13 @@ export function useViewportTextures({
   const deferredCleanupRef = useRef(new Map<number, DeferredTextureCleanup>());
   // Composite render frames keyed by their layers' frame textures.
   const compositeFrameMapRef = useRef(new Map<string, RenderFrame>());
+  // Skips rebuilding the layer list and cache key for a template already composited.
+  const compositeByTemplateRef = useRef(new WeakMap<RenderTemplate, {
+    key: string;
+    frame: RenderFrame;
+    getSingleRenderFrame: unknown;
+  }>());
+  const compositeSweepFrameRef = useRef<number | null>(null);
   const committedSignatureRef = useRef<string | null>(null);
   const generationRef = useRef(0);
 
@@ -226,9 +251,13 @@ export function useViewportTextures({
         frameTextures: previousFrameTextures,
         compositeTextures: previousCompositeTextures,
       };
+      let waitedFrames = 0;
       const disposeWhenUnused = () => {
         deferredCleanupRef.current.delete(cleanupFrame);
-        if (stageUsesRetiredTextures(refs.appRef?.current?.stage, cleanup, activeLeaseRef.current)) {
+        waitedFrames++;
+        if (waitedFrames >= MAX_DEFERRED_CLEANUP_FRAMES) {
+          console.warn(`[Viewport] Retired textures still on stage after ${waitedFrames} frames; disposing them.`);
+        } else if (stageUsesRetiredTextures(refs.appRef?.current?.stage, cleanup, activeLeaseRef.current)) {
           cleanupFrame = requestAnimationFrame(disposeWhenUnused);
           deferredCleanupRef.current.set(cleanupFrame, cleanup);
           return;
@@ -254,6 +283,10 @@ export function useViewportTextures({
       if (cleanup.lease) void releaseLease(cleanup.lease, 'viewport cleanup');
     }
     deferredCleanupRef.current.clear();
+    if (compositeSweepFrameRef.current !== null) {
+      cancelAnimationFrame(compositeSweepFrameRef.current);
+      compositeSweepFrameRef.current = null;
+    }
     if (activeLeaseRef.current) {
       void releaseLease(activeLeaseRef.current, 'viewport cleanup');
     }
@@ -373,6 +406,28 @@ export function useViewportTextures({
   }, [refs, templateAtlases]);
 
   /**
+   * After a new composite is built (e.g. a layer toggled), destroys composites no
+   * longer drawn on stage so unused layer combinations do not accumulate until the
+   * next texture reload. Runs on the next frame, once meshes use their new textures.
+   */
+  const scheduleCompositeSweep = useCallback(() => {
+    if (compositeSweepFrameRef.current !== null) return;
+    compositeSweepFrameRef.current = requestAnimationFrame(() => {
+      compositeSweepFrameRef.current = null;
+      const stage = refs.appRef?.current?.stage;
+      if (!stage) return;
+      const used = collectStageTextures(stage);
+      const unused: PIXI.Texture[] = [];
+      for (const [key, frame] of compositeFrameMapRef.current) {
+        if (used.has(frame.texture)) continue;
+        compositeFrameMapRef.current.delete(key);
+        unused.push(frame.texture);
+      }
+      destroyCompositeTextures(unused);
+    });
+  }, [refs]);
+
+  /**
    * First frame of the template's sprite with its `compositeLayers` drawn over it
    * (or under it, for `behind` layers),
    * all pivots aligned (a layer's `offset` and `angle` move and rotate it around
@@ -380,6 +435,19 @@ export function useViewportTextures({
    * Null when the base sprite or every layer is not loaded yet.
    */
   const getCompositeRenderFrame = useCallback((template: RenderTemplate): RenderFrame | null => {
+    // A texture commit or sweep removes the frame from the keyed map, which invalidates this entry.
+    const byTemplate = compositeByTemplateRef.current.get(template);
+    if (
+      byTemplate &&
+      byTemplate.getSingleRenderFrame === getSingleRenderFrame &&
+      compositeFrameMapRef.current.get(byTemplate.key) === byTemplate.frame
+    ) {
+      return byTemplate.frame;
+    }
+    const remember = (key: string, frame: RenderFrame) => {
+      compositeByTemplateRef.current.set(template, { key, frame, getSingleRenderFrame });
+      return frame;
+    };
     const base = { spriteFile: template.spriteFile, spriteCut: template.spriteCut, offset: undefined, angle: undefined };
     if (!refs.baseTextureMapRef.current.has(base.spriteFile)) return null;
     const isLoaded = (layer: { spriteFile: string }) => refs.baseTextureMapRef.current.has(layer.spriteFile);
@@ -409,7 +477,7 @@ export function useViewportTextures({
         + `:${frame.position?.x ?? 0},${frame.position?.y ?? 0},${frame.rotation},${frame.blendMode ?? 0},${frame.color ?? ''},${frame.hidden}`)
       .join('|');
     const cached = compositeFrameMapRef.current.get(cacheKey);
-    if (cached) return cached;
+    if (cached) return remember(cacheKey, cached);
 
     const layout = computeCompositeLayout(frames);
     if (!layout) return null;
@@ -463,8 +531,9 @@ export function useViewportTextures({
       pivotY: layout.pivotY,
     };
     compositeFrameMapRef.current.set(cacheKey, composite);
-    return composite;
-  }, [getSingleRenderFrame, refs]);
+    scheduleCompositeSweep();
+    return remember(cacheKey, composite);
+  }, [getSingleRenderFrame, refs, scheduleCompositeSweep]);
 
   const getRenderFrame = useCallback((template: RenderTemplate, requestedFrame: number): RenderFrame => {
     if (template.compositeLayers?.length || template.compositeBaseColor !== undefined || template.compositeBaseHidden) {

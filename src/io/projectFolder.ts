@@ -199,15 +199,24 @@ async function scanBlockFiles(
     const matching = fileEntries.filter(([relativePath]) =>
       relativePath.toLowerCase().endsWith(extension),
     );
-    const entries = await Promise.all(
-      matching.map(async ([relativePath, handle]) => {
+    const entries = await mapConcurrent(
+      matching,
+      10,
+      async ([relativePath, handle]): Promise<ProjectCharacterEntry | null> => {
         const name = relativePath.split("/").pop() ?? relativePath;
-        const context = await readProjectText(handle);
-        const parsedData = parseCharacter(context);
-        return { name, relativePath, handle, objects: parsedData };
-      }),
+        try {
+          const context = await readProjectText(handle);
+          return { name, relativePath, handle, objects: parseCharacter(context) };
+        } catch (error) {
+          // One unreadable file must not hide the rest of the folder.
+          console.warn(`[ProjectFolder] Failed to read ${label} file:`, relativePath, error);
+          return null;
+        }
+      },
     );
-    return entries.sort((a, b) =>
+    return entries
+      .filter((entry): entry is ProjectCharacterEntry => entry !== null)
+      .sort((a, b) =>
       a.relativePath.localeCompare(b.relativePath),
     );
   } catch (error) {
@@ -671,20 +680,48 @@ export async function openProjectFolder(): Promise<ProjectFolderData> {
   }
 }
 
-/** Reads `soundfx/<fileName>` (case-insensitive) from the project root; null when missing. */
+async function findFileIgnoringCase(
+  dir: ProjectDirectoryHandle,
+  name: string,
+): Promise<ProjectFileHandle | null> {
+  const wanted = name.toLowerCase();
+  for await (const [entryName, handle] of dir.entries()) {
+    if (handle.kind === "file" && entryName.toLowerCase() === wanted) {
+      return handle as ProjectFileHandle;
+    }
+  }
+  return null;
+}
+
+/**
+ * Reads `soundfx/<fileName>` (case-insensitive) from the project root; null when
+ * missing. `fileName` may include subfolders (with or without a leading
+ * `soundfx/`); when that path is missing, the base name is looked up directly
+ * under `soundfx`.
+ */
 export async function readProjectSound(
   rootHandle: ProjectDirectoryHandle,
   fileName: string,
 ): Promise<File | null> {
-  const dir = await tryGetDirectory(rootHandle, "soundfx");
-  if (!dir) return null;
-  const wanted = fileName.replace(/\\/g, "/").split("/").pop()!.toLowerCase();
-  for await (const [name, handle] of dir.entries()) {
-    if (handle.kind === "file" && name.toLowerCase() === wanted) {
-      return (handle as ProjectFileHandle).getFile();
-    }
+  const soundfx = await tryGetDirectory(rootHandle, "soundfx");
+  if (!soundfx) return null;
+  const segments = fileName
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((segment) => segment && segment !== ".");
+  if (segments[0]?.toLowerCase() === "soundfx") segments.shift();
+  const baseName = segments.pop();
+  if (!baseName) return null;
+
+  let dir: ProjectDirectoryHandle | null = soundfx;
+  for (const segment of segments) {
+    dir = await tryGetDirectory(dir, segment);
+    if (!dir) break;
   }
-  return null;
+  const handle =
+    (dir ? await findFileIgnoringCase(dir, baseName) : null) ??
+    (segments.length > 0 ? await findFileIgnoringCase(soundfx, baseName) : null);
+  return handle ? handle.getFile() : null;
 }
 
 export async function rescanProject(
@@ -800,12 +837,6 @@ export async function refreshProjectScenes(
   scenesHandle: ProjectDirectoryHandle,
 ): Promise<ProjectSceneEntry[]> {
   return scanScenes(scenesHandle);
-}
-
-export async function refreshProjectCharacters(
-  npcsHandle: ProjectDirectoryHandle | null,
-): Promise<ProjectCharacterEntry[]> {
-  return scanCharacters(npcsHandle);
 }
 
 export async function refreshProjectPrefabs(

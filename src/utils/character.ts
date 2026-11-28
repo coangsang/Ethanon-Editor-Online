@@ -1,4 +1,5 @@
 import type {
+  CharacterObject,
   EntityInstance,
   EntityTemplate,
   ProjectCharacterEntry,
@@ -103,6 +104,15 @@ function nonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** Trimmed `bodySprite` of a `.character` file's `character` block, as the viewport draws it. */
+export function getCharacterBodySprite(
+  objects: readonly CharacterObject[] | undefined,
+): string | null {
+  return nonEmptyString(
+    objects?.find((o) => o.name === "character")?.properties.bodySprite,
+  );
+}
+
 /**
  * The `sprite` of the `.enml` item block named `itemName`. `npc-head.enml` is
  * searched first, then the other item files in path order.
@@ -114,21 +124,46 @@ export function findItemSprite(
   return nonEmptyString(findItemProperties(itemName, items)?.sprite);
 }
 
+const itemSearchOrderCache = new WeakMap<
+  readonly ProjectItemEntry[],
+  readonly ProjectItemEntry[]
+>();
+
+/** `npc-head.enml` first, then the other item files in their given order; cached per items array. */
+function itemSearchOrder(
+  items: readonly ProjectItemEntry[],
+): readonly ProjectItemEntry[] {
+  let ordered = itemSearchOrderCache.get(items);
+  if (!ordered) {
+    const isHeadFile = (entry: ProjectItemEntry) =>
+      entry.name.toLowerCase() === "npc-head.enml";
+    ordered = [
+      ...items.filter(isHeadFile),
+      ...items.filter((entry) => !isHeadFile(entry)),
+    ];
+    itemSearchOrderCache.set(items, ordered);
+  }
+  return ordered;
+}
+
+/** Properties of the first item block matching `predicate`, in `itemSearchOrder`. */
+function findItemObjectProperties(
+  items: readonly ProjectItemEntry[],
+  predicate: (object: { name: string; properties: Record<string, unknown> }) => boolean,
+): Record<string, unknown> | null {
+  for (const entry of itemSearchOrder(items)) {
+    const object = entry.objects?.find(predicate);
+    if (object) return object.properties;
+  }
+  return null;
+}
+
+/** The `.enml` item block named `itemName` (block name, not `name` property). */
 function findItemProperties(
   itemName: string,
   items: readonly ProjectItemEntry[],
 ): Record<string, unknown> | null {
-  const isHeadFile = (entry: ProjectItemEntry) =>
-    entry.name.toLowerCase() === "npc-head.enml";
-  const ordered = [
-    ...items.filter(isHeadFile),
-    ...items.filter((entry) => !isHeadFile(entry)),
-  ];
-  for (const entry of ordered) {
-    const object = entry.objects?.find((o) => o.name === itemName);
-    if (object) return object.properties;
-  }
-  return null;
+  return findItemObjectProperties(items, (o) => o.name === itemName);
 }
 
 const EQUIPPED_ITEM_TYPE_LABELS: Record<string, string> = {
@@ -206,19 +241,10 @@ function findItemByName(
   itemName: string,
   items: readonly ProjectItemEntry[],
 ): Record<string, unknown> | null {
-  const isHeadFile = (entry: ProjectItemEntry) =>
-    entry.name.toLowerCase() === "npc-head.enml";
-  const ordered = [
-    ...items.filter(isHeadFile),
-    ...items.filter((entry) => !isHeadFile(entry)),
-  ];
-  for (const entry of ordered) {
-    const object = entry.objects?.find(
-      (o) => nonEmptyString(o.properties.name) === itemName,
-    );
-    if (object) return object.properties;
-  }
-  return null;
+  return findItemObjectProperties(
+    items,
+    (o) => nonEmptyString(o.properties.name) === itemName,
+  );
 }
 
 /**
@@ -278,7 +304,8 @@ function parseCharacterColor(value: unknown): number | null {
   if (parsed === null) return null;
   // 0 is the unset value (not black); white multiplies to nothing.
   if (parsed === 0) return null;
-  const rgb = Math.trunc(parsed) % 0x1000000;
+  // `>>> 0` also maps a signed 32-bit color (e.g. -1) to its uint form.
+  const rgb = (Math.trunc(parsed) >>> 0) & 0xffffff;
   return rgb === 0xffffff ? null : rgb;
 }
 
@@ -359,7 +386,7 @@ export function getCharacterEntityInfo(
     scale: finiteNumber(properties?.scale),
     attackMinimumDistance: nonNegativeNumber(properties?.attackMinimumDistance),
     fieldOfView: nonNegativeNumber(properties?.fieldOfView),
-    bodySprite: nonEmptyString(properties?.bodySprite),
+    bodySprite: getCharacterBodySprite(entry?.objects),
     bodyColor: parseCharacterColor(properties?.bodyColor),
     hairName,
     hairSprite: hairName ? findItemSprite(hairName, items) : null,

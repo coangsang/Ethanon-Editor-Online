@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openProjectFolder, refreshProjectCharacters, rescanProject, scanItems, type ProjectDirectoryHandle, type ProjectFileHandle } from '../projectFolder';
+import { openProjectFolder, readProjectSound, rescanProject, scanCharacters, scanItems, type ProjectDirectoryHandle, type ProjectFileHandle } from '../projectFolder';
 
 function textFile(name: string, text: string): ProjectFileHandle {
   const bytes = new TextEncoder().encode(text);
@@ -247,7 +247,7 @@ describe('openProjectFolder', () => {
     expect(refreshed.npcsHandle).toBe(npcs);
     expect(refreshed.characters.map(c => c.name)).toEqual(['warrior.character']);
   });
-  it('refreshes characters via refreshProjectCharacters with valid handle and null handle', async () => {
+  it('scans characters with valid handle and null handle', async () => {
     const emptyDir = (name: string): ProjectDirectoryHandle => ({
       kind: 'directory',
       name,
@@ -261,10 +261,10 @@ describe('openProjectFolder', () => {
       entries: async function* () { yield ['archer.character', charFile] as [string, ProjectFileHandle]; },
     };
 
-    const fromNull = await refreshProjectCharacters(null);
+    const fromNull = await scanCharacters(null);
     expect(fromNull).toEqual([]);
 
-    const fromHandle = await refreshProjectCharacters(npcs);
+    const fromHandle = await scanCharacters(npcs);
     expect(fromHandle.map(c => c.name)).toEqual(['archer.character']);
   });
 
@@ -337,5 +337,62 @@ describe('openProjectFolder', () => {
     expect(scanned.items[0].objects).toEqual([
       { name: 'alien0', properties: { name: 'alien0', type: 'head', secondaryType: 'hair', sprite: 'hair_6.png', depthOffset: 0.01 } },
     ]);
+  });
+
+  it('keeps readable item files when another one fails to read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const broken: ProjectFileHandle = {
+      ...textFile('broken.enml', ''),
+      getFile: async () => { throw new Error('Permission denied'); },
+    };
+    const items = directory('items', [
+      ['a.enml', textFile('a.enml', 'hair0\n{\n\tsprite = hair_0.png;\n}\n')],
+      ['broken.enml', broken],
+    ]);
+
+    const scanned = await scanItems(items);
+
+    expect(scanned.map(i => i.relativePath)).toEqual(['a.enml']);
+    expect(scanned[0].objects).toEqual([{ name: 'hair0', properties: { sprite: 'hair_0.png' } }]);
+  });
+});
+
+function directory(name: string, children: Array<[string, ProjectFileHandle | ProjectDirectoryHandle]>): ProjectDirectoryHandle {
+  return {
+    kind: 'directory',
+    name,
+    getDirectoryHandle: async (child: string) => {
+      const found = children.find(([entryName, handle]) => entryName === child && handle.kind === 'directory');
+      if (!found) throw new Error('Not found');
+      return found[1] as ProjectDirectoryHandle;
+    },
+    getFileHandle: async () => { throw new Error('Not found'); },
+    entries: async function* () { yield* children; },
+  };
+}
+
+describe('readProjectSound', () => {
+  const sound = (name: string) => ({ ...textFile(name, name), getFile: async () => ({ name } as File) });
+  const root = directory('project', [
+    ['SoundFX', directory('SoundFX', [
+      ['Growl.MP3', sound('Growl.MP3')],
+      ['Monsters', directory('Monsters', [['roar.ogg', sound('roar.ogg')]])],
+    ])],
+  ]);
+
+  it('finds a file directly under soundfx, ignoring case and any folder prefix', async () => {
+    expect((await readProjectSound(root, 'growl.mp3'))?.name).toBe('Growl.MP3');
+    expect((await readProjectSound(root, 'soundfx\\growl.mp3'))?.name).toBe('Growl.MP3');
+  });
+
+  it('follows subfolders inside soundfx', async () => {
+    expect((await readProjectSound(root, 'monsters/roar.ogg'))?.name).toBe('roar.ogg');
+    expect((await readProjectSound(root, 'soundfx/Monsters/ROAR.ogg'))?.name).toBe('roar.ogg');
+  });
+
+  it('falls back to the base name under soundfx, and is null when missing', async () => {
+    expect((await readProjectSound(root, 'old/growl.mp3'))?.name).toBe('Growl.MP3');
+    expect(await readProjectSound(root, 'missing.mp3')).toBeNull();
+    expect(await readProjectSound(directory('empty', []), 'growl.mp3')).toBeNull();
   });
 });

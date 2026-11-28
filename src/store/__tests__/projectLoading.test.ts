@@ -54,7 +54,6 @@ describe('project loading', () => {
       templateImageUrls: { 'old.png': 'blob:old-image' },
       projectSprites: [{ name: 'old.png', relativePath: 'old.png', url: 'blob:old-image', hasAtlas: false, usedByTemplates: [] }],
       prefabThumbnailUrls: { 'old.prf': 'blob:old-thumbnail' },
-      npcsHandle: null,
       projectCharacters: [],
     });
   });
@@ -207,7 +206,7 @@ describe('project loading', () => {
     expect(useSceneStore.getState().projectStatus).toBe('ready');
   });
 
-  it('stores characters and npcsHandle when project is opened', async () => {
+  it('stores characters when project is opened', async () => {
     const dummyCharHandle = textFile('boss.character', async () => '');
     const npcsHandle = { kind: 'directory', name: 'npcs' } as unknown as ProjectFolderData['npcsHandle'];
     mockedOpenProjectFolder.mockResolvedValue({
@@ -221,7 +220,6 @@ describe('project loading', () => {
 
     await useSceneStore.getState().openProject();
 
-    expect(useSceneStore.getState().npcsHandle).toBe(npcsHandle);
     expect(useSceneStore.getState().projectCharacters).toEqual([
       { name: 'boss.character', relativePath: 'bosses/boss.character', handle: dummyCharHandle },
     ]);
@@ -266,13 +264,11 @@ describe('project loading', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     await useSceneStore.getState().openProject();
-    expect(useSceneStore.getState().npcsHandle).toBeNull();
     expect(useSceneStore.getState().projectCharacters).toEqual([]);
 
     npcsExist = true;
     await useSceneStore.getState().refreshProject();
 
-    expect(useSceneStore.getState().npcsHandle).toBe(npcsHandle);
     expect(useSceneStore.getState().projectCharacters.map(c => c.name)).toEqual(['knight.character']);
     expect(useSceneStore.getState().projectStatus).toBe('ready');
   });
@@ -316,14 +312,12 @@ describe('project loading', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     await useSceneStore.getState().openProject();
-    expect(useSceneStore.getState().npcsHandle).toBe(npcsHandle);
     expect(useSceneStore.getState().projectCharacters.length).toBe(1);
 
     // Now delete npcs directory outside
     npcsExist = false;
     await useSceneStore.getState().refreshProject();
 
-    expect(useSceneStore.getState().npcsHandle).toBeNull();
     expect(useSceneStore.getState().projectCharacters).toEqual([]);
     expect(useSceneStore.getState().projectStatus).toBe('ready');
   });
