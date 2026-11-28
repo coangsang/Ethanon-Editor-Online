@@ -28,13 +28,16 @@ function RenderVisibility({ uid, field, label }: { uid: string; field?: Characte
 }
 
 /** One sound row: file name plus a Play/Stop button. */
-function SoundRow({ label, fileName, rootHandle }: { label: string; fileName: string; rootHandle: ProjectDirectoryHandle | null }) {
+export function SoundRow({ label, fileName, rootHandle }: { label: string; fileName: string; rootHandle: ProjectDirectoryHandle | null }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
+  // Bumped by every play request and every stop, so a pending load can tell it was superseded.
+  const requestRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const stop = () => {
+    requestRef.current++;
     audioRef.current?.pause();
     audioRef.current = null;
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -49,18 +52,24 @@ function SoundRow({ label, fileName, rootHandle }: { label: string; fileName: st
     if (playing) { stop(); return; }
     setError(null);
     if (!rootHandle) { setError('No project folder open'); return; }
+    const request = ++requestRef.current;
+    const isCurrent = () => requestRef.current === request;
+    // Show Stop while loading, so a second click cancels instead of starting another sound.
+    setPlaying(true);
     try {
       const file = await readProjectSound(rootHandle, fileName);
-      if (!file) { setError('Not found in soundfx'); return; }
+      if (!isCurrent()) return;
+      if (!file) { setError('Not found in soundfx'); stop(); return; }
       const url = URL.createObjectURL(file);
       const audio = new Audio(url);
-      audio.onended = stop;
-      audio.onerror = () => { setError('Cannot play file'); stop(); };
+      audio.onended = () => { if (isCurrent()) stop(); };
+      audio.onerror = () => { if (isCurrent()) { setError('Cannot play file'); stop(); } };
       audioRef.current = audio;
       urlRef.current = url;
-      setPlaying(true);
       await audio.play();
     } catch {
+      // A play() interrupted by stop() rejects too; that is not an error.
+      if (!isCurrent()) return;
       setError('Cannot play file');
       stop();
     }
