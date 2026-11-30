@@ -84,6 +84,27 @@ describe('entity custom render registry', () => {
     expect(getEntityCustomLabel(entity('character_air_attack.ent', fileName))).toBeNull();
   });
 
+  it('supports the other game spawner names that carry a character fileName', () => {
+    for (const name of [
+      'character_spawn_bat',
+      'swamp_monster_spawn',
+      'swamp_monster_spawn.ent',
+      'utree_mushroom_spitter_spawn.ent',
+      'utree_mush_vacuum_spawn.ent',
+      'spawn_random_minion.ent',
+      'spider_egg.ent',
+      'miniboss_spawn',
+    ]) {
+      expect(getEntityCustomLabel(entity(name, fileName)), name).toBe('blood-priest');
+    }
+  });
+
+  it('leaves spawners without a character fileName unsupported', () => {
+    for (const name of ['character_spawn_list', 'spawn_character_if_fact_is_true', 'spawn_trainer_level_select_dungeon24']) {
+      expect(getEntityCustomRenderer(name), name).toBeNull();
+    }
+  });
+
   it('ignores prototype keys and unrelated entities', () => {
     expect(getEntityCustomRenderer('constructor')).toBeNull();
     expect(getEntityCustomLabel(entity('other', fileName))).toBeNull();
