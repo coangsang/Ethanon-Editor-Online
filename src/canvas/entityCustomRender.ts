@@ -154,8 +154,10 @@ function getContextCharacterInfo(
     context.items ?? [],
     context.templates,
   );
-  byFile.set(fileName, info);
-  return info;
+  // A path to a file the project does not have draws nothing, not even a name.
+  const result = info?.found ? info : null;
+  byFile.set(fileName, result);
+  return result;
 }
 
 /** Applies viewport preferences without changing character data or restoring entity overrides. */

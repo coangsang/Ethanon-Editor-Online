@@ -96,6 +96,14 @@ function makeEntity(uid = 'uid-1'): EntityInstance {
   };
 }
 
+/** A project file without a `name`, so the label is the file's base name. */
+const unnamedCharacter: ProjectCharacterEntry = {
+  name: 'blood-priest.character',
+  relativePath: 'blood-priest.character',
+  handle: {} as ProjectCharacterEntry['handle'],
+  objects: [],
+};
+
 function makeScene(entities: EntityInstance[]): SceneData {
   return {
     properties: {
@@ -331,7 +339,7 @@ describe('useEntityCustomRenderer', () => {
       refs,
       camera: { x: 0, y: 0, zoom: 1 },
       scene: makeScene([entity]),
-      characters: [],
+      characters: [unnamedCharacter],
       textureRevision: 0,
       appReadyRevision: 1,
     };
@@ -356,7 +364,7 @@ describe('useEntityCustomRenderer', () => {
       refs,
       camera: { x: 0, y: 0, zoom: 1 },
       scene: makeScene([entity]),
-      characters: [],
+      characters: [unnamedCharacter],
       textureRevision: 0,
       appReadyRevision: 1,
     };
@@ -376,7 +384,7 @@ describe('useEntityCustomRenderer', () => {
       refs,
       camera: { x: 0, y: 0, zoom: 1 },
       scene: makeScene([entity]),
-      characters: [],
+      characters: [unnamedCharacter],
       textureRevision: 0,
       appReadyRevision: 1,
     };
@@ -396,7 +404,7 @@ describe('useEntityCustomRenderer', () => {
         refs,
         camera: { x: 0, y: 0, zoom: 1 },
         scene: makeScene([entity]),
-        characters: [],
+        characters: [unnamedCharacter],
         textureRevision: 0,
         appReadyRevision: 1,
       }),
@@ -418,7 +426,7 @@ describe('useEntityCustomRenderer', () => {
         refs,
         camera: { x: 5, y: 7, zoom: 2 },
         scene: makeScene([entity]),
-        characters: [],
+        characters: [unnamedCharacter],
         textureRevision: 0,
         appReadyRevision: 1,
       }),

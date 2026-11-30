@@ -87,12 +87,15 @@ export const CHARACTER_RENDER_ENTITY_NAMES: readonly string[] = [
   "miniboss_spawn",
 ];
 
-/** Trimmed customData `fileName` string of the entity, or null when missing or blank. */
+/**
+ * Trimmed customData `fileName` of the entity, or null unless it names a
+ * `.character` file. Spawners may be missing it or hold a placeholder like `none`.
+ */
 export function getCharacterFileName(entity: EntityInstance): string | null {
   const variable = entity.customData?.find((v) => v.name === "fileName");
   if (!variable || typeof variable.value !== "string") return null;
   const value = variable.value.trim();
-  return value.length > 0 ? value : null;
+  return value.toLowerCase().endsWith(".character") ? value : null;
 }
 
 function normalizeCharacterPath(path: string): string {

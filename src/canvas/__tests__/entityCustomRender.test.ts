@@ -22,6 +22,8 @@ function entity(entityName: string, customData: EntityInstance['customData'] = [
 
 const PATH = 'npcs/enemies/blood-priest.character';
 const fileName = [{ type: 'string', name: 'fileName', value: PATH }];
+/** The project has the file, but it declares no name, so the label is its base name. */
+const unnamed = () => ({ characters: [character('enemies/blood-priest.character', [])] });
 
 function character(relativePath: string, objects: ProjectCharacterEntry['objects']): ProjectCharacterEntry {
   return {
@@ -59,9 +61,11 @@ describe('entity custom render registry', () => {
     expect(getEntityCustomLabel(entity('character_spawn', fileName), { characters })).toBe('Blood Priest');
   });
 
-  it('falls back to the file base name when the character file is missing', () => {
-    expect(getEntityCustomLabel(entity('character_spawn', fileName), { characters: [] })).toBe('blood-priest');
-    expect(getEntityCustomLabel(entity('character_spawn', fileName))).toBe('blood-priest');
+  it('returns no label when the character file is not in the project', () => {
+    expect(getEntityCustomLabel(entity('character_spawn', fileName), { characters: [] })).toBeNull();
+    expect(getEntityCustomLabel(entity('character_spawn', fileName))).toBeNull();
+    const missing = [{ type: 'string', name: 'fileName', value: 'npcs/allies/none.character' }];
+    expect(getEntityCustomLabel(entity('spider_egg', missing), unnamed())).toBeNull();
   });
 
   it('falls back to the file base name when the file has no character name', () => {
@@ -72,16 +76,16 @@ describe('entity custom render registry', () => {
   });
 
   it('renders character_air_attack like character_spawn', () => {
-    expect(getEntityCustomLabel(entity('character_air_attack', fileName))).toBe('blood-priest');
+    expect(getEntityCustomLabel(entity('character_air_attack', fileName), unnamed())).toBe('blood-priest');
     expect(getEntityCustomRenderer('character_air_attack')).toBe(getEntityCustomRenderer('character_spawn'));
     expect(getEntityCustomRenderer('character_air_attack.ent')).toBeNull();
   });
 
   it('matches the entity name exactly, so a .ent variant needs its own entry', () => {
     expect(getEntityCustomRenderer('character_spawn.ent')).toBe(getEntityCustomRenderer('character_spawn'));
-    expect(getEntityCustomLabel(entity('character_spawn.ent', fileName))).toBe('blood-priest');
+    expect(getEntityCustomLabel(entity('character_spawn.ent', fileName), unnamed())).toBe('blood-priest');
     expect(getEntityCustomRenderer('character_air_attack.ent')).toBeNull();
-    expect(getEntityCustomLabel(entity('character_air_attack.ent', fileName))).toBeNull();
+    expect(getEntityCustomLabel(entity('character_air_attack.ent', fileName), unnamed())).toBeNull();
   });
 
   it('supports the other game spawner names that carry a character fileName', () => {
@@ -95,7 +99,7 @@ describe('entity custom render registry', () => {
       'spider_egg.ent',
       'miniboss_spawn',
     ]) {
-      expect(getEntityCustomLabel(entity(name, fileName)), name).toBe('blood-priest');
+      expect(getEntityCustomLabel(entity(name, fileName), unnamed()), name).toBe('blood-priest');
     }
   });
 
@@ -107,12 +111,23 @@ describe('entity custom render registry', () => {
 
   it('ignores prototype keys and unrelated entities', () => {
     expect(getEntityCustomRenderer('constructor')).toBeNull();
-    expect(getEntityCustomLabel(entity('other', fileName))).toBeNull();
+    expect(getEntityCustomLabel(entity('other', fileName), unnamed())).toBeNull();
   });
 
   it('returns no label when fileName is missing or blank', () => {
     expect(getEntityCustomLabel(entity('character_spawn'))).toBeNull();
     expect(getEntityCustomLabel(entity('character_spawn', [{ type: 'string', name: 'fileName', value: '  ' }]))).toBeNull();
+  });
+
+  it('only accepts a fileName that names a .character file', () => {
+    const labelFor = (value: string) =>
+      getEntityCustomLabel(entity('spider_egg', [{ type: 'string', name: 'fileName', value }]), {
+        characters: [character('enemies/spider.character', [])],
+      });
+    expect(labelFor('none')).toBeNull();
+    expect(labelFor('Silver Axe')).toBeNull();
+    expect(labelFor('npcs/enemies/spider.ent')).toBeNull();
+    expect(labelFor('npcs/enemies/Spider.CHARACTER')).toBe('Spider');
   });
 });
 

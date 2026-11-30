@@ -139,7 +139,18 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
         Render as Character
       </label>
       {!info ? (
-        <div className="text-[11px] italic text-gray-500">No fileName in custom data</div>
+        <div className="text-[11px] italic text-gray-500">No .character fileName in custom data</div>
+      ) : !info.found ? (
+        <>
+          <div className="flex items-center gap-2">
+            <RenderVisibility uid={uid} />
+            <span className="text-xs text-gray-400 w-14 shrink-0">File</span>
+            <span className="flex-1 min-w-0 truncate text-[10px] text-gray-300 font-mono" title={info.fileName}>
+              {info.fileName}
+            </span>
+          </div>
+          <div className="text-[11px] text-amber-400">Character file not found in project</div>
+        </>
       ) : (
         <>
           <div className="flex items-center gap-2">
@@ -202,9 +213,6 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
               {info.fileName}
             </span>
           </div>
-          {!info.found && (
-            <div className="text-[11px] text-amber-400">Character file not found in project</div>
-          )}
           <div className="flex items-center gap-2">
             <RenderVisibility uid={uid} field="body" label="Body" />
             <span className="text-xs text-gray-400 w-14 shrink-0">Body</span>

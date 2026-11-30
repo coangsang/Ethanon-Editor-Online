@@ -322,13 +322,15 @@ describe('Inspector custom mode', () => {
     expect(screen.queryByText('Character', { selector: '.inspector-section-title' })).toBeNull();
   });
 
-  it('shows the file base name and a warning when the character file is missing', () => {
+  it('shows only the path and a warning when the character file is missing', () => {
     loadEntity('character_air_attack', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
     fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-    expect(screen.getByText('blood-priest')).toBeTruthy();
+    expect(screen.getByText('npcs/enemies/blood-priest.character')).toBeTruthy();
     expect(screen.getByText('Character file not found in project')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '(none)' })).toHaveProperty('disabled', true);
+    expect(screen.queryByText('blood-priest')).toBeNull();
+    expect(screen.queryByText('Name')).toBeNull();
+    expect(screen.queryByRole('button', { name: '(none)' })).toBeNull();
   });
 
   it('shows the hair sprite from items .enml when its image exists', () => {
@@ -392,7 +394,7 @@ describe('Inspector custom mode', () => {
     loadEntity('character_spawn');
     render(<Inspector />);
     fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-    expect(screen.getByText('No fileName in custom data')).toBeTruthy();
+    expect(screen.getByText('No .character fileName in custom data')).toBeTruthy();
   });
 
   it('shows eyeColor as a swatch and RGB value, and hides it when unset', () => {
