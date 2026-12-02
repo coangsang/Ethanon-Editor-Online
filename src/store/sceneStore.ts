@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SceneData, SceneProperties, EntityInstance, EntityTemplate, ProjectPrefabEntry, ProjectSpriteItem, SpriteAtlas, PrefabExportOptions } from '../types';
+import type { SceneData, SceneProperties, EntityInstance, EntityTemplate, ProjectCharacterEntry, ProjectItemEntry, ProjectPrefabEntry, ProjectSpriteItem, SpriteAtlas, PrefabExportOptions } from '../types';
 import { parseScene, parseEntityTemplate } from '../io/parseScene';
 import { parseTextureAtlas } from '../io/parseTextureAtlas';
 import { serializeScene } from '../io/serializeScene';
@@ -44,6 +44,14 @@ import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
 import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
+import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
+import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
+
+function customRenderTargetUIDs(entities: EntityInstance[], uid: string, allCharacters: boolean): string[] {
+  return allCharacters
+    ? entities.filter(entity => CHARACTER_RENDER_ENTITY_NAME_SET.has(entity.entityName)).map(entity => entity.editorEntityUID)
+    : [uid];
+}
 
 function getInvalidCollisionSaveWarning(entities: EntityInstance[]): string | null {
   const invalid = findEntitiesWithInvalidCollision(entities);
@@ -132,6 +140,9 @@ interface SceneStore {
   prefabsHandle: ProjectDirectoryHandle | null;
   projectScenes: ProjectSceneEntry[];
   projectPrefabs: ProjectPrefabEntry[];
+  projectCharacters: ProjectCharacterEntry[];
+  /** Parsed `.enml` files under the project's `items` folder. */
+  projectItems: ProjectItemEntry[];
   prefabThumbnailUrls: Record<string, string>;
   activeSceneName: string | null;
   activeSceneHandle: ProjectFileHandle | null;
@@ -154,6 +165,9 @@ interface SceneStore {
   snapToGrid: boolean;
   showParticles: boolean;
   showCollisions: boolean;
+  customRenderSettings: EntityCustomRenderSettingsMap;
+  setCustomRenderEnabled: (uid: string, enabled: boolean, allCharacters?: boolean) => void;
+  setCharacterRenderFieldEnabled: (uid: string, field: CharacterRenderField, enabled: boolean, allCharacters?: boolean) => void;
   updateParticlesWhileMoving: boolean;
   showFps: boolean;
   showParticleFps: boolean;
@@ -252,7 +266,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   const replaceScene = (state: Partial<SceneStore>) => {
     clearInspectorEdits();
     resetPerformanceProfiler();
-    set(state);
+    set({ ...state, customRenderSettings: {} });
   };
 
   return ({
@@ -269,6 +283,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   prefabsHandle: null,
   projectScenes: [],
   projectPrefabs: [],
+  projectCharacters: [],
+  projectItems: [],
   prefabThumbnailUrls: {},
   projectSprites: [],
   activeSceneName: null,
@@ -293,6 +309,37 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   snapToGrid: false,
   showParticles: true,
   showCollisions: false,
+  customRenderSettings: {},
+  setCustomRenderEnabled: (uid, enabled, allCharacters = false) => set(state => {
+    const customRenderSettings = { ...state.customRenderSettings };
+    for (const targetUID of customRenderTargetUIDs(state.scene.entities, uid, allCharacters)) {
+      customRenderSettings[targetUID] = { ...customRenderSettings[targetUID], enabled };
+    }
+    return { customRenderSettings };
+  }),
+  setCharacterRenderFieldEnabled: (uid, field, enabled, allCharacters = false) => set(state => {
+    const customRenderSettings = { ...state.customRenderSettings };
+    const equippedItems = (entity: EntityInstance) =>
+      getCharacterEntityInfo(entity, state.projectCharacters, state.projectItems)?.equippedItems ?? [];
+    const source = allCharacters && field.startsWith('item:')
+      ? state.scene.entities.find(entity => entity.editorEntityUID === uid)
+      : undefined;
+    // Equipment slots can hold different types on different characters.
+    const itemType = source ? equippedItems(source).find(item => `item:${item.slot}` === field)?.typeLabel : undefined;
+    const targetsByUID = itemType ? new Map(state.scene.entities.map(entity => [entity.editorEntityUID, entity])) : undefined;
+    for (const targetUID of customRenderTargetUIDs(state.scene.entities, uid, allCharacters)) {
+      const target = targetsByUID?.get(targetUID);
+      const fields: CharacterRenderField[] = target
+        ? equippedItems(target).filter(item => item.typeLabel === itemType).map<CharacterRenderField>(item => `item:${item.slot}`)
+        : [field];
+      const settings = customRenderSettings[targetUID];
+      customRenderSettings[targetUID] = {
+        ...settings,
+        fields: { ...settings?.fields, ...Object.fromEntries(fields.map(targetField => [targetField, enabled])) },
+      };
+    }
+    return { customRenderSettings };
+  }),
   updateParticlesWhileMoving: true,
   showFps: false,
   showParticleFps: false,
@@ -433,6 +480,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         prefabsHandle: project.prefabsHandle,
         projectScenes: project.scenes,
         projectPrefabs: project.prefabs,
+        projectCharacters: project.characters,
+        projectItems: project.items,
         prefabThumbnailUrls: project.prefabThumbnailUrls,
         activeSceneName: firstScene?.name ?? null,
         activeSceneHandle: firstScene?.handle ?? null,
@@ -478,7 +527,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
 
   refreshProject: async () => {
     if (get().projectStatus === 'loading' || get().projectStatus === 'saving') return;
-    const { rootHandle, scenesHandle, entitiesHandle, prefabsHandle } = get();
+    const { rootHandle, scenesHandle, entitiesHandle } = get();
     if (!rootHandle || !scenesHandle || !entitiesHandle) return;
 
     set({ projectStatus: 'loading', projectError: null });
@@ -488,7 +537,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       const currentUrls = get().templateImageUrls;
       const currentSprites = get().projectSprites;
       const currentThumbnailUrls = get().prefabThumbnailUrls;
-      rescanned = await rescanProject(rootHandle, scenesHandle, entitiesHandle, prefabsHandle);
+      rescanned = await rescanProject(rootHandle, scenesHandle, entitiesHandle);
 
       set({
         prefabsHandle: rescanned.prefabsHandle,
@@ -498,6 +547,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         projectSprites: rescanned.sprites,
         projectScenes: rescanned.scenes,
         projectPrefabs: rescanned.prefabs,
+        projectCharacters: rescanned.characters,
+        projectItems: rescanned.items,
         prefabThumbnailUrls: rescanned.prefabThumbnailUrls,
         projectStatus: 'ready',
         projectError: null,

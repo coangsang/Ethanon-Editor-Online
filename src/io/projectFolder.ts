@@ -1,4 +1,4 @@
-import type { EntityTemplate, ProjectPrefabEntry, ProjectSpriteItem, SpriteAtlas } from '../types';
+import type { EntityTemplate, ProjectCharacterEntry, ProjectItemEntry, ProjectPrefabEntry, ProjectSpriteItem, SpriteAtlas } from '../types';
 import { parseEntityTemplate } from './parseScene';
 import { parsePrefab } from './parsePrefab';
 import { parseTextureAtlas } from './parseTextureAtlas';
@@ -7,6 +7,7 @@ import { prefabNameFromThumbnailFile } from '../utils/generatePrefabThumbnail';
 import { isTauri } from '@tauri-apps/api/core';
 import { openTauriProjectFolder, releaseTauriProjectFolder } from './tauriProjectFolder';
 import { decodeProjectText } from './decodeProjectText';
+import { parseCharacter } from './parseCharacter';
 
 export interface ProjectFileHandle {
   kind: 'file';
@@ -40,8 +41,11 @@ export interface ProjectFolderData {
   scenesHandle: ProjectDirectoryHandle;
   entitiesHandle: ProjectDirectoryHandle;
   prefabsHandle: ProjectDirectoryHandle | null;
+  npcsHandle: ProjectDirectoryHandle | null;
   scenes: ProjectSceneEntry[];
   prefabs: ProjectPrefabEntry[];
+  characters: ProjectCharacterEntry[];
+  items: ProjectItemEntry[];
   templates: Record<string, EntityTemplate>;
   templateImageUrls: Record<string, string>;
   templateAtlases: Record<string, SpriteAtlas>;
@@ -144,6 +148,53 @@ async function scanPrefabs(prefabsHandle: ProjectDirectoryHandle | null): Promis
   return prefabs.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+async function scanBlockFiles(
+  dirHandle: ProjectDirectoryHandle | null,
+  extension: string,
+  label: string,
+): Promise<ProjectCharacterEntry[]> {
+  if (!dirHandle) return [];
+  try {
+    const fileEntries = await collectAllFiles(dirHandle);
+    const matching = fileEntries.filter(([relativePath]) =>
+      relativePath.toLowerCase().endsWith(extension),
+    );
+    const entries = await mapConcurrent(
+      matching,
+      10,
+      async ([relativePath, handle]): Promise<ProjectCharacterEntry | null> => {
+        const name = relativePath.split('/').pop() ?? relativePath;
+        try {
+          const context = await readProjectText(handle);
+          return { name, relativePath, handle, objects: parseCharacter(context) };
+        } catch (error) {
+          // One unreadable file must not hide the rest of the folder.
+          console.warn(`[ProjectFolder] Failed to read ${label} file:`, relativePath, error);
+          return null;
+        }
+      },
+    );
+    return entries
+      .filter((entry): entry is ProjectCharacterEntry => entry !== null)
+      .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+  } catch (error) {
+    console.warn(`[ProjectFolder] Failed to scan ${label} directory:`, error);
+    return [];
+  }
+}
+
+export async function scanCharacters(
+  npcsHandle: ProjectDirectoryHandle | null,
+): Promise<ProjectCharacterEntry[]> {
+  return scanBlockFiles(npcsHandle, '.character', 'characters');
+}
+
+/** `.enml` files under the project's `items` folder (same block format as `.character`). */
+export async function scanItems(
+  itemsHandle: ProjectDirectoryHandle | null,
+): Promise<ProjectItemEntry[]> {
+  return scanBlockFiles(itemsHandle, '.enml', 'items');
+}
 
 async function collectAllFiles(
   dirHandle: ProjectDirectoryHandle,
@@ -496,8 +547,7 @@ export async function openProjectFolder(): Promise<ProjectFolderData> {
   try {
     const scenesHandle = await getRequiredDirectory(rootHandle, 'scenes');
     const entitiesHandle = await getRequiredDirectory(rootHandle, 'entities');
-    const prefabsHandle = await tryGetDirectory(rootHandle, 'prefabs');
-    const rescanned = await rescanProject(rootHandle, scenesHandle, entitiesHandle, prefabsHandle);
+    const rescanned = await rescanProject(rootHandle, scenesHandle, entitiesHandle);
     return { rootHandle, scenesHandle, entitiesHandle, ...rescanned };
   } catch (error) {
     await releaseTauriProjectFolder(rootHandle).catch(console.warn);
@@ -505,15 +555,61 @@ export async function openProjectFolder(): Promise<ProjectFolderData> {
   }
 }
 
+async function findFileIgnoringCase(
+  dir: ProjectDirectoryHandle,
+  name: string,
+): Promise<ProjectFileHandle | null> {
+  const wanted = name.toLowerCase();
+  for await (const [entryName, handle] of dir.entries()) {
+    if (handle.kind === 'file' && entryName.toLowerCase() === wanted) {
+      return handle as ProjectFileHandle;
+    }
+  }
+  return null;
+}
+
+/**
+ * Reads `soundfx/<fileName>` (case-insensitive) from the project root; null when
+ * missing. `fileName` may include subfolders (with or without a leading
+ * `soundfx/`); when that path is missing, the base name is looked up directly
+ * under `soundfx`.
+ */
+export async function readProjectSound(
+  rootHandle: ProjectDirectoryHandle,
+  fileName: string,
+): Promise<File | null> {
+  const soundfx = await tryGetDirectory(rootHandle, 'soundfx');
+  if (!soundfx) return null;
+  const segments = fileName
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment && segment !== '.');
+  if (segments[0]?.toLowerCase() === 'soundfx') segments.shift();
+  const baseName = segments.pop();
+  if (!baseName) return null;
+
+  let dir: ProjectDirectoryHandle | null = soundfx;
+  for (const segment of segments) {
+    dir = await tryGetDirectory(dir, segment);
+    if (!dir) break;
+  }
+  const handle =
+    (dir ? await findFileIgnoringCase(dir, baseName) : null) ??
+    (segments.length > 0 ? await findFileIgnoringCase(soundfx, baseName) : null);
+  return handle ? handle.getFile() : null;
+}
+
 export async function rescanProject(
   rootHandle: ProjectDirectoryHandle,
   scenesHandle: ProjectDirectoryHandle,
   entitiesHandle: ProjectDirectoryHandle,
-  prefabsHandle: ProjectDirectoryHandle | null,
 ): Promise<{
   prefabsHandle: ProjectDirectoryHandle | null;
+  npcsHandle: ProjectDirectoryHandle | null;
   scenes: ProjectSceneEntry[];
   prefabs: ProjectPrefabEntry[];
+  characters: ProjectCharacterEntry[];
+  items: ProjectItemEntry[];
   templates: Record<string, EntityTemplate>;
   templateImageUrls: Record<string, string>;
   templateAtlases: Record<string, SpriteAtlas>;
@@ -521,10 +617,57 @@ export async function rescanProject(
   prefabThumbnailUrls: Record<string, string>;
   scanIssues: ProjectScanIssue[];
 }> {
-  const resolvedPrefabsHandle = prefabsHandle ?? await tryGetDirectory(rootHandle, 'prefabs');
-  const scenes = await scanScenes(scenesHandle);
-  const prefabs = await scanPrefabs(resolvedPrefabsHandle);
-  const { templates, templateImageUrls, templateAtlases, sprites, scanIssues } = await scanEntities(entitiesHandle);
+  const [resolvedPrefabsHandle, resolvedNpcsHandle, resolvedItemsHandle] =
+    await Promise.all([
+      tryGetDirectory(rootHandle, 'prefabs'),
+      tryGetDirectory(rootHandle, 'npcs'),
+      tryGetDirectory(rootHandle, 'items'),
+    ]);
+
+  const [
+    scenesResult,
+    prefabsResult,
+    charactersResult,
+    itemsResult,
+    entitiesResult,
+  ] = await Promise.allSettled([
+    scanScenes(scenesHandle),
+    scanPrefabs(resolvedPrefabsHandle),
+    scanCharacters(resolvedNpcsHandle),
+    scanItems(resolvedItemsHandle),
+    scanEntities(entitiesHandle),
+  ]);
+
+  if (
+    scenesResult.status === 'rejected' ||
+    prefabsResult.status === 'rejected' ||
+    charactersResult.status === 'rejected' ||
+    itemsResult.status === 'rejected' ||
+    entitiesResult.status === 'rejected'
+  ) {
+    if (entitiesResult.status === 'fulfilled') {
+      revokeObjectUrls(
+        entitiesResult.value.templateImageUrls,
+        entitiesResult.value.sprites.map((sprite) => sprite.url),
+      );
+    }
+    const firstRejected = [
+      scenesResult,
+      prefabsResult,
+      charactersResult,
+      itemsResult,
+      entitiesResult,
+    ].find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )!;
+    throw firstRejected.reason;
+  }
+
+  const scenes = scenesResult.value;
+  const prefabs = prefabsResult.value;
+  const characters = charactersResult.value;
+  const items = itemsResult.value;
+  const { templates, templateImageUrls, templateAtlases, sprites, scanIssues } = entitiesResult.value;
   let prefabThumbnailUrls: Record<string, string> = {};
   try {
     const particlesHandle = await tryGetDirectory(rootHandle, 'particles');
@@ -541,6 +684,9 @@ export async function rescanProject(
       prefabsHandle: resolvedPrefabsHandle,
       scenes,
       prefabs,
+      characters,
+      items,
+      npcsHandle: resolvedNpcsHandle,
       templates,
       templateImageUrls,
       templateAtlases,

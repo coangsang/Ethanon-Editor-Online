@@ -205,6 +205,21 @@ export interface ProjectSceneEntry {
   handle: ProjectFileHandle;
 }
 
+export interface CharacterObject {
+  name: string;
+  properties: Record<string, string | number | boolean>;
+}
+
+export interface ProjectCharacterEntry {
+  name: string; //alien.character
+  relativePath: string; //enemies/alien.character
+  handle: ProjectFileHandle;
+  objects?: CharacterObject[]; //.character blocks data
+}
+
+/** A `.enml` file under the project's `items` folder; same block format as `.character`. */
+export type ProjectItemEntry = ProjectCharacterEntry;
+
 export interface ProjectPrefabEntry {
   name: string;
   handle: ProjectFileHandle;

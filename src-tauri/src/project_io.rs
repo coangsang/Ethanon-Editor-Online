@@ -98,12 +98,28 @@ fn existing_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Lists a project directory. An entry that cannot be read (for example a file
+/// locked by permissions or removed during the listing) is skipped with a
+/// warning, like symbolic links, so it does not hide the rest of the directory.
+/// Only a directory that cannot be opened at all is an error.
 fn list_entries(root: &Path, path: &str) -> Result<Vec<DirectoryEntry>, String> {
     let directory = existing_path(root, path)?;
     let mut result = Vec::new();
     for entry in fs::read_dir(directory).map_err(error)? {
-        let entry = entry.map_err(error)?;
-        let metadata = fs::symlink_metadata(entry.path()).map_err(error)?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                eprintln!("[project_io] Skipping unreadable entry in \"{path}\": {e}");
+                continue;
+            }
+        };
+        let metadata = match fs::symlink_metadata(entry.path()) {
+            Ok(metadata) => metadata,
+            Err(e) => {
+                eprintln!("[project_io] Skipping {:?} in \"{path}\": {e}", entry.file_name());
+                continue;
+            }
+        };
         if is_symlink_or_junction(&metadata) {
             continue;
         }
@@ -114,7 +130,13 @@ fn list_entries(root: &Path, path: &str) -> Result<Vec<DirectoryEntry>, String> 
         } else {
             format!("{path}/{name}")
         };
-        let resolved = existing_path(root, &relative)?;
+        let resolved = match existing_path(root, &relative) {
+            Ok(resolved) => resolved,
+            Err(e) => {
+                eprintln!("[project_io] Skipping \"{relative}\": {e}");
+                continue;
+            }
+        };
         let kind = if resolved.is_dir() {
             "directory"
         } else if resolved.is_file() {
@@ -327,6 +349,51 @@ mod tests {
                 DirectoryEntry {
                     name: "hero.ent".into(),
                     kind: "file",
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn listing_a_missing_directory_is_still_an_error() {
+        let root = tempfile::tempdir().unwrap();
+        let root_path = root.path().canonicalize().unwrap();
+        assert!(list_entries(&root_path, "npcs").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_entries_are_skipped_instead_of_failing_the_listing() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let root_path = root.path().canonicalize().unwrap();
+        let npcs = root_path.join("npcs");
+        fs::create_dir(&npcs).unwrap();
+        fs::write(npcs.join("knight.character"), "character {}").unwrap();
+        let locked = npcs.join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::write(locked.join("hidden.character"), "character {}").unwrap();
+        // Readable but not searchable: the names list, their metadata does not.
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o400)).unwrap();
+        let metadata_blocked = fs::symlink_metadata(locked.join("hidden.character")).is_err();
+
+        let listed = list_entries(&root_path, "npcs/locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        if !metadata_blocked {
+            return; // Running as root ignores directory permissions.
+        }
+
+        assert_eq!(listed.unwrap(), Vec::<DirectoryEntry>::new());
+        assert_eq!(
+            list_entries(&root_path, "npcs").unwrap(),
+            vec![
+                DirectoryEntry {
+                    name: "knight.character".into(),
+                    kind: "file",
+                },
+                DirectoryEntry {
+                    name: "locked".into(),
+                    kind: "directory",
                 },
             ]
         );

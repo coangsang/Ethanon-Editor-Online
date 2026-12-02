@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { useEntityMeshRenderer } from './useEntityMeshRenderer';
+import { useEntityCustomRenderer } from './useEntityCustomRenderer';
 import { usePixiStage } from './usePixiStage';
 import { usePlacePreviewRenderer } from './usePlacePreviewRenderer';
 import { useViewportInteractions } from './useViewportInteractions';
@@ -24,6 +26,9 @@ export function Viewport() {
   const tool = useSceneStore(s => s.tool);
   const placingTemplate = useSceneStore(s => s.placingTemplate);
   const templates = useSceneStore(s => s.templates);
+  const projectCharacters = useSceneStore(s => s.projectCharacters);
+  const projectItems = useSceneStore(s => s.projectItems);
+  const customRenderSettings = useSceneStore(s => s.customRenderSettings);
   const templateAtlases = useSceneStore(s => s.templateAtlases);
   const templateImageUrls = useSceneStore(s => s.templateImageUrls);
   const showGrid = useSceneStore(s => s.showGrid);
@@ -38,6 +43,16 @@ export function Viewport() {
   const updateWorldTransform = useSceneStore(s => s.updateWorldTransform);
   const setParallaxOriginNormalized = useSceneStore(s => s.setParallaxOriginNormalized);
 
+  // Textures load every custom layer regardless of viewport visibility, so toggling it never reloads them.
+  const textureLoadContext = useMemo(
+    () => ({ characters: projectCharacters, items: projectItems, templateImageUrls, templateAtlases, templates }),
+    [projectCharacters, projectItems, templateImageUrls, templateAtlases, templates],
+  );
+  const customRenderContext = useMemo(
+    () => ({ ...textureLoadContext, settings: customRenderSettings }),
+    [textureLoadContext, customRenderSettings],
+  );
+
   const { viewportSize, appReadyRevision, runtimeState, retryViewport } = usePixiStage({ refs, camera, showGrid });
   const { textureRevision, getRenderFrame } = useViewportTextures({
     refs,
@@ -46,6 +61,7 @@ export function Viewport() {
     templateAtlases,
     templateImageUrls,
     placingTemplate,
+    customRenderContext: textureLoadContext,
   });
   const { onEntityPointerDown, onStartGizmoDrag, onViewportClick, zoomIn, zoomOut, resetZoom } = useViewportInteractions({
     refs,
@@ -70,6 +86,17 @@ export function Viewport() {
     showParticles,
     viewportSize,
     onEntityPointerDown,
+    customRenderContext,
+  });
+
+  useEntityCustomRenderer({
+    refs,
+    camera,
+    scene,
+    characters: projectCharacters,
+    settings: customRenderSettings,
+    textureRevision,
+    appReadyRevision,
   });
 
   useCollisionRenderer({
