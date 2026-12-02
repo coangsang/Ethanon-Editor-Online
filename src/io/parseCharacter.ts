@@ -39,7 +39,9 @@ export function parseCharacter(content: string): CharacterObject[] {
     const body = blockMatch[2];
 
     const properties: Record<string, string | number | boolean> = {};
-    const propRegex = /([a-zA-Z0-9_]+)\s*=\s*([^;]+);/g;
+    // A value ends at `;` or, when the `;` is missing, at the end of its line,
+    // so a missing `;` does not swallow the next property.
+    const propRegex = /([a-zA-Z0-9_]+)[ \t]*=[ \t]*([^;\r\n]+?)[ \t]*(?:;|\r?$)/gm;
     let propMatch: RegExpExecArray | null;
 
     while ((propMatch = propRegex.exec(body)) !== null) {

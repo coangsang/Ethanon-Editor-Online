@@ -130,4 +130,13 @@ describe('SoundRow', () => {
     expect(screen.getByText('No project folder open')).toBeTruthy();
     expect(readProjectSound).not.toHaveBeenCalled();
   });
+
+  it('clears the error when the file changes', async () => {
+    readProjectSound.mockResolvedValue(null);
+    const { rerender } = render(<SoundRow label="Threat" fileName="missing.ogg" rootHandle={ROOT} />);
+    await act(async () => { fireEvent.click(button()); });
+    expect(screen.getByText('Not found in soundfx')).toBeTruthy();
+    rerender(<SoundRow label="Threat" fileName="growl.ogg" rootHandle={ROOT} />);
+    expect(screen.queryByText('Not found in soundfx')).toBeNull();
+  });
 });

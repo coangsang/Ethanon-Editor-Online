@@ -1,5 +1,5 @@
 /* eslint react-hooks/immutability: off */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as PIXI from 'pixi.js';
 import type { ProjectCharacterEntry, SceneData } from '../types';
 import { transformEventBus } from '../store/TransformEventBus';
@@ -46,6 +46,8 @@ export function useEntityCustomRenderer({
   const distancesRef = useRef(new Map<string, { graphics: PIXI.Graphics; distance: number; x: number; y: number }>());
   const fieldsOfViewRef = useRef(new Map<string, { graphics: PIXI.Graphics; halfAngle: number; x: number; y: number; flipX: boolean }>());
   const { spriteMapRef, boundsMapRef } = refs;
+  // A stable context keeps getCharacterRenderInfo's per-context cache warm across scene edits.
+  const renderContext = useMemo(() => ({ characters, settings }), [characters, settings]);
 
   const place = useCallback((uid: string) => {
     const distance = distancesRef.current.get(uid);
@@ -167,10 +169,9 @@ export function useEntityCustomRenderer({
     const withDistances = new Set<string>();
     const fieldsOfView = fieldsOfViewRef.current;
     const withFieldsOfView = new Set<string>();
-    const context = { characters, settings };
     for (const entity of scene.entities) {
       if (entity.hide) continue;
-      const info = getCharacterRenderInfo(entity, context);
+      const info = getCharacterRenderInfo(entity, renderContext);
       if (!info) continue;
       const text = info.name;
       const resistance = info?.resistance;
@@ -271,7 +272,7 @@ export function useEntityCustomRenderer({
       place(uid);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refs, scene.entities, characters, settings, textureRevision, appReadyRevision]);
+  }, [refs, scene.entities, renderContext, textureRevision, appReadyRevision]);
 
   // Effect C: reposition labels on camera change without recreating them
   useEffect(() => {

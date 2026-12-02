@@ -87,6 +87,11 @@ export const CHARACTER_RENDER_ENTITY_NAMES: readonly string[] = [
   "miniboss_spawn",
 ];
 
+/** `CHARACTER_RENDER_ENTITY_NAMES` as a set, for membership checks. */
+export const CHARACTER_RENDER_ENTITY_NAME_SET: ReadonlySet<string> = new Set(
+  CHARACTER_RENDER_ENTITY_NAMES,
+);
+
 /**
  * Trimmed customData `fileName` of the entity, or null unless it names a
  * `.character` file. Spawners may be missing it or hold a placeholder like `none`.
@@ -106,6 +111,27 @@ function normalizeCharacterPath(path: string): string {
     .toLowerCase();
 }
 
+/** Index of each normalized `relativePath` to its first entry; cached per characters array. */
+const characterIndexCache = new WeakMap<
+  readonly ProjectCharacterEntry[],
+  Map<string, number>
+>();
+
+function characterIndex(
+  characters: readonly ProjectCharacterEntry[],
+): Map<string, number> {
+  let index = characterIndexCache.get(characters);
+  if (!index) {
+    index = new Map();
+    characters.forEach((c, i) => {
+      const rel = normalizeCharacterPath(c.relativePath);
+      if (!index!.has(rel)) index!.set(rel, i);
+    });
+    characterIndexCache.set(characters, index);
+  }
+  return index;
+}
+
 function findCharacterEntry(
   fileName: string,
   characters: readonly ProjectCharacterEntry[],
@@ -114,12 +140,12 @@ function findCharacterEntry(
   // Character entries are relative to the project's npcs folder, while the
   // scene's fileName is relative to the project root ("npcs/...").
   const wantedInNpcs = wanted.replace(/^npcs\//, "");
-  return (
-    characters.find((c) => {
-      const rel = normalizeCharacterPath(c.relativePath);
-      return rel === wanted || rel === wantedInNpcs;
-    }) ?? null
+  const index = characterIndex(characters);
+  // The first entry matching either path, as in array order.
+  const found = [index.get(wanted), index.get(wantedInNpcs)].filter(
+    (i): i is number => i !== undefined,
   );
+  return found.length > 0 ? characters[Math.min(...found)] : null;
 }
 
 function getCharacterObject(

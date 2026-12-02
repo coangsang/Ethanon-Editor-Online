@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Heart, Play, Square } from 'lucide-react';
 import type { EntityInstance } from '../../types';
 import { readProjectSound } from '../../io/projectFolder';
@@ -45,8 +45,11 @@ export function SoundRow({ label, fileName, rootHandle }: { label: string; fileN
     setPlaying(false);
   };
 
-  // Stop when the row unmounts or points at another file.
-  useEffect(() => stop, [fileName, rootHandle]);
+  // Stop when the row unmounts or points at another file; an error belongs to the previous file.
+  useEffect(() => () => {
+    stop();
+    setError(null);
+  }, [fileName, rootHandle]);
 
   const toggle = async () => {
     if (playing) { stop(); return; }
@@ -109,7 +112,7 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
   const renderEnabled = useSceneStore(s => s.customRenderSettings[entity.editorEntityUID]?.enabled !== false);
   const setRenderEnabled = useSceneStore(s => s.setCustomRenderEnabled);
   const uid = entity.editorEntityUID;
-  const info = getCharacterEntityInfo(entity, characters, items);
+  const info = useMemo(() => getCharacterEntityInfo(entity, characters, items), [entity, characters, items]);
   // Hair is shown only when its sprite image was loaded from the project.
   const hairImageUrl = info?.hairSprite ? resolveImageUrl(templateImageUrls, info.hairSprite) : null;
 
