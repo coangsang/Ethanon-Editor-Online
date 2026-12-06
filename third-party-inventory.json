@@ -32,7 +32,7 @@
     ]
   },
   {
-    "id": "cargo:alloc-no-stdlib@2.0.4",
+    "id": "cargo:alloc-no-stdlib@3.0.0",
     "license": "BSD-3-Clause",
     "files": [
       {
@@ -42,7 +42,7 @@
     ]
   },
   {
-    "id": "cargo:alloc-stdlib@0.2.4",
+    "id": "cargo:alloc-stdlib@0.3.0",
     "license": "BSD-3-Clause",
     "files": [
       {
@@ -80,36 +80,8 @@
     ]
   },
   {
-    "id": "cargo:bit-set@0.8.0",
-    "license": "Apache-2.0 OR MIT",
-    "files": [
-      {
-        "name": "LICENSE-APACHE",
-        "sha256": "7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0"
-      },
-      {
-        "name": "LICENSE-MIT",
-        "sha256": "4c4e6eed8b86b56fa8f22056ff64bbaae60df3fd0a0101a289729b4477bae1d4"
-      }
-    ]
-  },
-  {
-    "id": "cargo:bit-vec@0.8.0",
-    "license": "Apache-2.0 OR MIT",
-    "files": [
-      {
-        "name": "LICENSE-APACHE",
-        "sha256": "7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0"
-      },
-      {
-        "name": "LICENSE-MIT",
-        "sha256": "4c4e6eed8b86b56fa8f22056ff64bbaae60df3fd0a0101a289729b4477bae1d4"
-      }
-    ]
-  },
-  {
-    "id": "cargo:bitflags@1.3.2",
-    "license": "MIT/Apache-2.0",
+    "id": "cargo:base64@0.23.1",
+    "license": "MIT OR Apache-2.0",
     "files": [
       {
         "name": "LICENSE-APACHE",
@@ -117,7 +89,35 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "14435fbcd271e2783f721b57b7bf4f6502c1379249a4300e0e5bb774686c2d90"
+        "sha256": "2ff8d973431258f88429889a3a2358d66b167bd3e64764ec88f531293518dda5"
+      }
+    ]
+  },
+  {
+    "id": "cargo:bit-set@0.11.1",
+    "license": "Apache-2.0 OR MIT",
+    "files": [
+      {
+        "name": "LICENSE-APACHE",
+        "sha256": "7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0"
+      },
+      {
+        "name": "LICENSE-MIT",
+        "sha256": "4c4e6eed8b86b56fa8f22056ff64bbaae60df3fd0a0101a289729b4477bae1d4"
+      }
+    ]
+  },
+  {
+    "id": "cargo:bit-vec@0.10.2",
+    "license": "Apache-2.0 OR MIT",
+    "files": [
+      {
+        "name": "LICENSE-APACHE",
+        "sha256": "7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0"
+      },
+      {
+        "name": "LICENSE-MIT",
+        "sha256": "4c4e6eed8b86b56fa8f22056ff64bbaae60df3fd0a0101a289729b4477bae1d4"
       }
     ]
   },
@@ -136,7 +136,7 @@
     ]
   },
   {
-    "id": "cargo:block-buffer@0.10.4",
+    "id": "cargo:block-buffer@0.12.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -145,12 +145,12 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "5ff5253f2cb9347c4b3b1c8ecc5057c4b534ae21fab479f8ac77409bb6d6efa4"
+        "sha256": "775a3e20a9af7160992745230472e424f6a82c1ea17801107e5375bebd431db6"
       }
     ]
   },
   {
-    "id": "cargo:brotli-decompressor@5.0.3",
+    "id": "cargo:brotli-decompressor@6.4.2",
     "license": "BSD-3-Clause/MIT",
     "files": [
       {
@@ -160,7 +160,7 @@
     ]
   },
   {
-    "id": "cargo:brotli@8.0.4",
+    "id": "cargo:brotli@9.1.5",
     "license": "BSD-3-Clause AND MIT",
     "files": [
       {
@@ -212,7 +212,7 @@
     ]
   },
   {
-    "id": "cargo:cargo_metadata@0.19.2",
+    "id": "cargo:cargo_metadata@0.23.1",
     "license": "MIT",
     "files": [
       {
@@ -222,7 +222,7 @@
     ]
   },
   {
-    "id": "cargo:cargo-platform@0.1.9",
+    "id": "cargo:cargo-platform@0.3.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -236,7 +236,7 @@
     ]
   },
   {
-    "id": "cargo:cfb@0.7.3",
+    "id": "cargo:cfb@0.14.0",
     "license": "MIT",
     "files": [
       {
@@ -260,7 +260,21 @@
     ]
   },
   {
-    "id": "cargo:cookie@0.18.2",
+    "id": "cargo:const-oid@0.10.3",
+    "license": "Apache-2.0 OR MIT",
+    "files": [
+      {
+        "name": "LICENSE-APACHE",
+        "sha256": "e8541ea93f027a6c2cf077362f74492bdf0bb8354f63029962d84f1c130937a4"
+      },
+      {
+        "name": "LICENSE-MIT",
+        "sha256": "ea753cf1e3ec3e02b9f8fdb7876d2a82e881209eb54fdb0df52997e3a14e40d7"
+      }
+    ]
+  },
+  {
+    "id": "cargo:cookie@0.18.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -274,7 +288,7 @@
     ]
   },
   {
-    "id": "cargo:cpufeatures@0.2.17",
+    "id": "cargo:cpufeatures@0.3.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -283,7 +297,7 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "6334e52844d698f528b923f406aeb5bc3a2c6da77916c3b79f1662622fcde897"
+        "sha256": "ea753cf1e3ec3e02b9f8fdb7876d2a82e881209eb54fdb0df52997e3a14e40d7"
       }
     ]
   },
@@ -334,7 +348,7 @@
     ]
   },
   {
-    "id": "cargo:crypto-common@0.1.7",
+    "id": "cargo:crypto-common@0.2.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -343,12 +357,12 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "692b1604961dd580cfcde8cc33d2c587f5f6349b00c449662194fb1586e850c5"
+        "sha256": "dec912e37f888cf7a524f9f132c5bbb07dc13e90b026e0eab25697e74a08ddbb"
       }
     ]
   },
   {
-    "id": "cargo:cssparser-macros@0.6.1",
+    "id": "cargo:cssparser-macros@0.7.1",
     "license": "MPL-2.0",
     "files": [
       {
@@ -358,7 +372,7 @@
     ]
   },
   {
-    "id": "cargo:cssparser@0.36.0",
+    "id": "cargo:cssparser@0.38.0",
     "license": "MPL-2.0",
     "files": [
       {
@@ -368,21 +382,7 @@
     ]
   },
   {
-    "id": "cargo:ctor-proc-macro@0.0.7",
-    "license": "Apache-2.0 OR MIT",
-    "files": [
-      {
-        "name": "LICENSE-APACHE",
-        "sha256": "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
-      },
-      {
-        "name": "LICENSE-MIT",
-        "sha256": "bccaa8b6c09f94e81f06696e179dbe058464bbdfbc823b6d49cada1d71e84ac3"
-      }
-    ]
-  },
-  {
-    "id": "cargo:ctor@0.8.0",
+    "id": "cargo:ctor@1.0.14",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -460,7 +460,7 @@
     ]
   },
   {
-    "id": "cargo:digest@0.10.7",
+    "id": "cargo:digest@0.11.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -469,7 +469,7 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "9c5127ab88e8f55b26f7846eefbe1f582b9c2c596c65bfbb9a622b0c6f678d13"
+        "sha256": "c8d7f4fd612a2da8e6688d4f93aa4cf298d6423fd86df22d9db03935e56abcd6"
       }
     ]
   },
@@ -488,7 +488,7 @@
     ]
   },
   {
-    "id": "cargo:dirs@6.0.0",
+    "id": "cargo:dirs@7.0.0",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -516,7 +516,7 @@
     ]
   },
   {
-    "id": "cargo:dom_query@0.27.0",
+    "id": "cargo:dom_query@0.30.0",
     "license": "MIT",
     "files": [
       {
@@ -682,7 +682,7 @@
     ]
   },
   {
-    "id": "cargo:form_urlencoded@1.2.2",
+    "id": "cargo:form_urlencoded@1.2.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -692,16 +692,6 @@
       {
         "name": "LICENSE-MIT",
         "sha256": "33ed9a8ecf556f161ec5d7e8761712f404d082bf9eeb8f6085d43517b5938be4"
-      }
-    ]
-  },
-  {
-    "id": "cargo:generic-array@0.14.7",
-    "license": "MIT",
-    "files": [
-      {
-        "name": "LICENSE",
-        "sha256": "ad4fcfaf8d5b12b97409c137a03d4a4e4b21024c65c54f976cc3b609c1bd5b0f"
       }
     ]
   },
@@ -790,7 +780,7 @@
     ]
   },
   {
-    "id": "cargo:html5ever@0.38.0",
+    "id": "cargo:html5ever@0.40.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -818,7 +808,21 @@
     ]
   },
   {
-    "id": "cargo:ico@0.5.0",
+    "id": "cargo:hybrid-array@0.4.15",
+    "license": "MIT OR Apache-2.0",
+    "files": [
+      {
+        "name": "LICENSE-APACHE",
+        "sha256": "e8541ea93f027a6c2cf077362f74492bdf0bb8354f63029962d84f1c130937a4"
+      },
+      {
+        "name": "LICENSE-MIT",
+        "sha256": "a1aa15c3898d79b739990fd6bdc2c0acb73410f8eea62de02d693633bf664193"
+      }
+    ]
+  },
+  {
+    "id": "cargo:ico@0.6.0",
     "license": "MIT",
     "files": [
       {
@@ -964,7 +968,7 @@
     ]
   },
   {
-    "id": "cargo:infer@0.19.0",
+    "id": "cargo:infer@0.22.0",
     "license": "MIT",
     "files": [
       {
@@ -988,7 +992,7 @@
     ]
   },
   {
-    "id": "cargo:json-patch@3.0.1",
+    "id": "cargo:json-patch@5.0.0",
     "license": "MIT/Apache-2.0",
     "files": [
       {
@@ -1002,7 +1006,7 @@
     ]
   },
   {
-    "id": "cargo:jsonptr@0.6.3",
+    "id": "cargo:jsonptr@0.8.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1016,7 +1020,7 @@
     ]
   },
   {
-    "id": "cargo:keyboard-types@0.7.0",
+    "id": "cargo:keyboard-types@0.8.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1082,7 +1086,7 @@
     ]
   },
   {
-    "id": "cargo:markup5ever@0.38.0",
+    "id": "cargo:markup5ever@0.40.0",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1146,7 +1150,7 @@
     ]
   },
   {
-    "id": "cargo:muda@0.19.3",
+    "id": "cargo:muda@0.22.1",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -1264,7 +1268,7 @@
     ]
   },
   {
-    "id": "cargo:phf_generator@0.13.1",
+    "id": "cargo:phf_generator@0.14.0",
     "license": "MIT",
     "files": [
       {
@@ -1274,7 +1278,7 @@
     ]
   },
   {
-    "id": "cargo:phf_macros@0.13.1",
+    "id": "cargo:phf_macros@0.14.0",
     "license": "MIT",
     "files": [
       {
@@ -1284,7 +1288,7 @@
     ]
   },
   {
-    "id": "cargo:phf_shared@0.13.1",
+    "id": "cargo:phf_shared@0.14.0",
     "license": "MIT",
     "files": [
       {
@@ -1294,7 +1298,7 @@
     ]
   },
   {
-    "id": "cargo:phf@0.13.1",
+    "id": "cargo:phf@0.14.0",
     "license": "MIT",
     "files": [
       {
@@ -1328,7 +1332,7 @@
     ]
   },
   {
-    "id": "cargo:png@0.17.16",
+    "id": "cargo:png@0.18.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1474,7 +1478,7 @@
     ]
   },
   {
-    "id": "cargo:rfd@0.16.0",
+    "id": "cargo:rfd@0.18.0",
     "license": "MIT",
     "files": [
       {
@@ -1546,7 +1550,7 @@
     ]
   },
   {
-    "id": "cargo:selectors@0.36.1",
+    "id": "cargo:selectors@0.41.0",
     "license": "MPL-2.0",
     "files": [
       {
@@ -1612,7 +1616,7 @@
     ]
   },
   {
-    "id": "cargo:serde_json@1.0.151",
+    "id": "cargo:serde_json@1.0.154",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1738,7 +1742,7 @@
     ]
   },
   {
-    "id": "cargo:servo_arc@0.4.3",
+    "id": "cargo:servo_arc@0.5.0",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1752,7 +1756,7 @@
     ]
   },
   {
-    "id": "cargo:sha2@0.10.9",
+    "id": "cargo:sha2@0.11.3",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1761,7 +1765,7 @@
       },
       {
         "name": "LICENSE-MIT",
-        "sha256": "4031faf6212ee74481b2597dc84fb61568d6a732480c3efdf317f2ac83d330b4"
+        "sha256": "535a6aa345e8622e7a5cfd384e0c812d67f9c8f8f49f8b8369565fcb98c547fe"
       }
     ]
   },
@@ -1828,7 +1832,7 @@
     ]
   },
   {
-    "id": "cargo:string_cache@0.9.0",
+    "id": "cargo:string_cache@0.11.0",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1890,7 +1894,7 @@
     ]
   },
   {
-    "id": "cargo:tao@0.35.3",
+    "id": "cargo:tao@0.38.0",
     "license": "Apache-2.0",
     "files": [
       {
@@ -1904,35 +1908,35 @@
     ]
   },
   {
-    "id": "cargo:tauri-codegen@2.6.3",
+    "id": "cargo:tauri-codegen@2.8.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
   },
   {
-    "id": "cargo:tauri-macros@2.6.3",
+    "id": "cargo:tauri-macros@2.8.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
   },
   {
-    "id": "cargo:tauri-plugin-dialog@2.7.2",
+    "id": "cargo:tauri-plugin-dialog@2.9.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -1950,7 +1954,7 @@
     ]
   },
   {
-    "id": "cargo:tauri-plugin-fs@2.5.1",
+    "id": "cargo:tauri-plugin-fs@2.8.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -1968,7 +1972,7 @@
     ]
   },
   {
-    "id": "cargo:tauri-plugin-opener@2.5.4",
+    "id": "cargo:tauri-plugin-opener@2.7.3",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -1986,57 +1990,57 @@
     ]
   },
   {
-    "id": "cargo:tauri-runtime-wry@2.11.4",
+    "id": "cargo:tauri-runtime-wry@2.13.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
   },
   {
-    "id": "cargo:tauri-runtime@2.11.3",
+    "id": "cargo:tauri-runtime@2.13.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
   },
   {
-    "id": "cargo:tauri-utils@2.9.3",
+    "id": "cargo:tauri-utils@2.11.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
   },
   {
-    "id": "cargo:tauri@2.11.5",
+    "id": "cargo:tauri@2.13.0",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
-        "name": "LICENSE_APACHE-2.0",
+        "name": "LICENSE-APACHE-2.0",
         "sha256": "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe"
       },
       {
-        "name": "LICENSE_MIT",
+        "name": "LICENSE-MIT",
         "sha256": "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       }
     ]
@@ -2070,35 +2074,7 @@
     ]
   },
   {
-    "id": "cargo:thiserror-impl@1.0.69",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "LICENSE-APACHE",
-        "sha256": "85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179"
-      },
-      {
-        "name": "LICENSE-MIT",
-        "sha256": "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652"
-      }
-    ]
-  },
-  {
     "id": "cargo:thiserror-impl@2.0.20",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "LICENSE-APACHE",
-        "sha256": "85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179"
-      },
-      {
-        "name": "LICENSE-MIT",
-        "sha256": "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652"
-      }
-    ]
-  },
-  {
-    "id": "cargo:thiserror@1.0.69",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2178,7 +2154,7 @@
     ]
   },
   {
-    "id": "cargo:tokio@1.53.1",
+    "id": "cargo:tokio@1.54.1",
     "license": "MIT",
     "files": [
       {
@@ -2296,56 +2272,6 @@
     ]
   },
   {
-    "id": "cargo:unic-char-property@0.9.0",
-    "license": "MIT/Apache-2.0",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "163ff2526b05fcb4b2586018d3a8580b08eb408161f47d791bc1aaf0f770f8b1"
-      }
-    ]
-  },
-  {
-    "id": "cargo:unic-char-range@0.9.0",
-    "license": "MIT/Apache-2.0",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "163ff2526b05fcb4b2586018d3a8580b08eb408161f47d791bc1aaf0f770f8b1"
-      }
-    ]
-  },
-  {
-    "id": "cargo:unic-common@0.9.0",
-    "license": "MIT/Apache-2.0",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "163ff2526b05fcb4b2586018d3a8580b08eb408161f47d791bc1aaf0f770f8b1"
-      }
-    ]
-  },
-  {
-    "id": "cargo:unic-ucd-ident@0.9.0",
-    "license": "MIT/Apache-2.0",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "163ff2526b05fcb4b2586018d3a8580b08eb408161f47d791bc1aaf0f770f8b1"
-      }
-    ]
-  },
-  {
-    "id": "cargo:unic-ucd-version@0.9.0",
-    "license": "MIT/Apache-2.0",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "163ff2526b05fcb4b2586018d3a8580b08eb408161f47d791bc1aaf0f770f8b1"
-      }
-    ]
-  },
-  {
     "id": "cargo:unicode-ident@1.0.24",
     "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
     "files": [
@@ -2378,7 +2304,7 @@
     ]
   },
   {
-    "id": "cargo:url@2.5.8",
+    "id": "cargo:url@2.5.9",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2392,7 +2318,7 @@
     ]
   },
   {
-    "id": "cargo:urlpattern@0.3.0",
+    "id": "cargo:urlpattern@0.6.0",
     "license": "MIT",
     "files": [
       {
@@ -2444,7 +2370,7 @@
     ]
   },
   {
-    "id": "cargo:web_atoms@0.2.6",
+    "id": "cargo:web_atoms@0.3.0",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2454,6 +2380,20 @@
       {
         "name": "LICENSE-MIT",
         "sha256": "35af0fd883383c93182e1905fcfab6ee99d70fdc34254ab8da24b9c8ac2e69f1"
+      }
+    ]
+  },
+  {
+    "id": "cargo:web-time@1.1.0",
+    "license": "MIT OR Apache-2.0",
+    "files": [
+      {
+        "name": "LICENSE-APACHE",
+        "sha256": "b7bb0c98ad20c5e4749a3d9c5c2ed94af7f3792b91ac5939bddb007f9c02df08"
+      },
+      {
+        "name": "LICENSE-MIT",
+        "sha256": "32ae0b6c9e4c00e6df1a408331fce92676e82f5bc1b7fd43f0273a60a0eb646e"
       }
     ]
   },
@@ -2468,7 +2408,7 @@
     ]
   },
   {
-    "id": "cargo:webview2-com-sys@0.38.2",
+    "id": "cargo:webview2-com-sys@0.39.1",
     "license": "MIT",
     "files": [
       {
@@ -2478,7 +2418,7 @@
     ]
   },
   {
-    "id": "cargo:webview2-com@0.38.2",
+    "id": "cargo:webview2-com@0.39.1",
     "license": "MIT",
     "files": [
       {
@@ -2502,7 +2442,7 @@
     ]
   },
   {
-    "id": "cargo:window-vibrancy@0.6.0",
+    "id": "cargo:window-vibrancy@0.8.1",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -2534,7 +2474,7 @@
     ]
   },
   {
-    "id": "cargo:windows_x86_64_msvc@0.53.1",
+    "id": "cargo:windows-collections@0.3.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2548,7 +2488,7 @@
     ]
   },
   {
-    "id": "cargo:windows-collections@0.2.0",
+    "id": "cargo:windows-core@0.62.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2562,21 +2502,7 @@
     ]
   },
   {
-    "id": "cargo:windows-core@0.61.2",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
-    "id": "cargo:windows-future@0.2.1",
+    "id": "cargo:windows-future@0.3.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2618,20 +2544,6 @@
     ]
   },
   {
-    "id": "cargo:windows-link@0.1.3",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
     "id": "cargo:windows-link@0.2.1",
     "license": "MIT OR Apache-2.0",
     "files": [
@@ -2646,7 +2558,7 @@
     ]
   },
   {
-    "id": "cargo:windows-numerics@0.2.0",
+    "id": "cargo:windows-numerics@0.3.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2660,7 +2572,7 @@
     ]
   },
   {
-    "id": "cargo:windows-result@0.3.4",
+    "id": "cargo:windows-result@0.4.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2674,7 +2586,7 @@
     ]
   },
   {
-    "id": "cargo:windows-strings@0.4.2",
+    "id": "cargo:windows-strings@0.5.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2689,20 +2601,6 @@
   },
   {
     "id": "cargo:windows-sys@0.59.0",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
-    "id": "cargo:windows-sys@0.60.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2744,21 +2642,7 @@
     ]
   },
   {
-    "id": "cargo:windows-targets@0.53.5",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
-    "id": "cargo:windows-threading@0.1.0",
+    "id": "cargo:windows-threading@0.2.1",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2786,7 +2670,7 @@
     ]
   },
   {
-    "id": "cargo:windows@0.61.3",
+    "id": "cargo:windows@0.62.2",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2820,7 +2704,7 @@
     ]
   },
   {
-    "id": "cargo:wry@0.55.1",
+    "id": "cargo:wry@0.58.2",
     "license": "Apache-2.0 OR MIT",
     "files": [
       {
@@ -2918,7 +2802,7 @@
     ]
   },
   {
-    "id": "npm:@nodable/entities@3.0.0",
+    "id": "npm:@nodable/entities@3.1.0",
     "license": "MIT",
     "files": [
       {
@@ -2928,17 +2812,7 @@
     ]
   },
   {
-    "id": "npm:@pixi/colord@2.9.6",
-    "license": "MIT",
-    "files": [
-      {
-        "name": "UPSTREAM-LICENSE-REFERENCE",
-        "sha256": "4682de497aecd9870f23891078bee45e11c82d698a43af661a5b8fe241c6aefc"
-      }
-    ]
-  },
-  {
-    "id": "npm:@tanstack/react-virtual@3.14.9",
+    "id": "npm:@tanstack/react-virtual@3.14.28",
     "license": "MIT",
     "files": [
       {
@@ -2948,7 +2822,7 @@
     ]
   },
   {
-    "id": "npm:@tanstack/virtual-core@3.17.7",
+    "id": "npm:@tanstack/virtual-core@3.19.13",
     "license": "MIT",
     "files": [
       {
@@ -2958,7 +2832,7 @@
     ]
   },
   {
-    "id": "npm:@types/earcut@3.0.0",
+    "id": "npm:@types/earcut@3.2.4",
     "license": "MIT",
     "files": [
       {
@@ -2968,7 +2842,7 @@
     ]
   },
   {
-    "id": "npm:@webgpu/types@0.1.72",
+    "id": "npm:@webgpu/types@0.1.74",
     "license": "BSD-3-Clause",
     "files": [
       {
@@ -2998,7 +2872,17 @@
     ]
   },
   {
-    "id": "npm:earcut@3.2.3",
+    "id": "npm:colord@2.14.1",
+    "license": "MIT",
+    "files": [
+      {
+        "name": "LICENSE.md",
+        "sha256": "a291da4a4e5f59dc6f1f0c1c8edee42d870bd051733d39ed1bbd99e6ce8586ee"
+      }
+    ]
+  },
+  {
+    "id": "npm:earcut@3.2.4",
     "license": "ISC",
     "files": [
       {
@@ -3018,7 +2902,7 @@
     ]
   },
   {
-    "id": "npm:fast-xml-builder@1.3.0",
+    "id": "npm:fast-xml-builder@1.3.2",
     "license": "MIT",
     "files": [
       {
@@ -3028,7 +2912,7 @@
     ]
   },
   {
-    "id": "npm:fast-xml-parser@5.10.1",
+    "id": "npm:fast-xml-parser@5.12.1",
     "license": "MIT",
     "files": [
       {
@@ -3048,7 +2932,7 @@
     ]
   },
   {
-    "id": "npm:is-unsafe@2.0.0",
+    "id": "npm:is-unsafe@2.0.3",
     "license": "MIT",
     "files": [
       {
@@ -3078,7 +2962,7 @@
     ]
   },
   {
-    "id": "npm:lucide-react@1.47.0",
+    "id": "npm:lucide-react@1.82.0",
     "license": "ISC",
     "files": [
       {
@@ -3108,7 +2992,7 @@
     ]
   },
   {
-    "id": "npm:pixi.js@8.20.1",
+    "id": "npm:pixi.js@8.23.0",
     "license": "MIT",
     "files": [
       {
@@ -3118,7 +3002,7 @@
     ]
   },
   {
-    "id": "npm:react-dom@19.2.8",
+    "id": "npm:react-dom@19.3.1",
     "license": "MIT",
     "files": [
       {
@@ -3128,7 +3012,7 @@
     ]
   },
   {
-    "id": "npm:react@19.2.8",
+    "id": "npm:react@19.3.1",
     "license": "MIT",
     "files": [
       {
@@ -3138,7 +3022,7 @@
     ]
   },
   {
-    "id": "npm:scheduler@0.27.0",
+    "id": "npm:scheduler@0.28.0",
     "license": "MIT",
     "files": [
       {
@@ -3148,7 +3032,7 @@
     ]
   },
   {
-    "id": "npm:strnum@2.4.1",
+    "id": "npm:strnum@2.5.1",
     "license": "MIT",
     "files": [
       {
@@ -3168,7 +3052,7 @@
     ]
   },
   {
-    "id": "npm:xml-naming@0.3.0",
+    "id": "npm:xml-naming@0.3.1",
     "license": "MIT",
     "files": [
       {
@@ -3178,7 +3062,7 @@
     ]
   },
   {
-    "id": "npm:zustand@5.0.14",
+    "id": "npm:zustand@5.1.0",
     "license": "MIT",
     "files": [
       {
@@ -3189,12 +3073,12 @@
   },
   {
     "id": "lock:pnpm-lock.yaml",
-    "license": "sha256:0619bdb500cda2808a4745622a2d96f214798a1b8a60a3db562ea4eb6adc2787",
+    "license": "sha256:1755f85bd1c5049c82bc3f75677b213ad53a5acd463ff911a92cd5fa717f4618",
     "files": []
   },
   {
     "id": "lock:src-tauri/Cargo.lock",
-    "license": "sha256:f809a840d043034b7df182044b9d289567c5ac09565a36ac4e67c8b199cc594b",
+    "license": "sha256:ea097a45388833e737afbf0da22ae46eda77ae7c88e160506acc2e8f5a6d00d9",
     "files": []
   }
 ]
