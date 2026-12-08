@@ -56,7 +56,7 @@ export function parseCollisionEnml(value: unknown): EnmlBlock[] {
   while ((match = blockPattern.exec(source))) {
     const values: Record<string, string> = {};
     const propertyPattern =
-      /([A-Za-z_][\w.-]*)\s*=\s*("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^;\r\n}]+)\s*;?/g;
+      /([A-Za-z_][\w.-]*)\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^;\r\n}]+)\s*;?/g;
     let property: RegExpExecArray | null;
     while ((property = propertyPattern.exec(match[2]))) {
       const raw = property[2].trim();
