@@ -16,6 +16,7 @@ import {
   MAX_COMPOUND_SUB_SHAPES,
   MAX_POLYGON_VERTICES,
   MIN_POLYGON_VERTICES,
+  parseCollisionEnml,
   parseEntityPhysics,
   POLYGON_PRESETS,
   serializeCompoundEnml,
@@ -29,6 +30,42 @@ import type {
   EntityInstance,
   EntityPhysicsConfig,
 } from "../../types";
+
+describe("parseCollisionEnml", () => {
+  it("parses numeric vertex blocks", () => {
+    expect(parseCollisionEnml("v0{x=-0.5;y=-1;}v1{x=0.5;y=-1;}")).toEqual([
+      { name: "v0", values: { x: "-0.5", y: "-1" } },
+      { name: "v1", values: { x: "0.5", y: "-1" } },
+    ]);
+  });
+
+  it("keeps escaped quotes inside quoted values", () => {
+    expect(parseCollisionEnml(String.raw`s{a="x\"y";b='p\'q';}`)).toEqual([
+      { name: "s", values: { a: String.raw`x\"y`, b: String.raw`p\'q` } },
+    ]);
+  });
+
+  it("keeps a trailing backslash before the closing quote", () => {
+    expect(parseCollisionEnml(String.raw`s{a="C:\";}`)).toEqual([
+      { name: "s", values: { a: "C:\\" } },
+    ]);
+  });
+
+  it("parses unterminated strings with many backslashes in linear time", () => {
+    // The previous pattern backtracked exponentially here (about 8 s at 30 repeats).
+    const doubleQuoted = '"' + String.raw`\!`.repeat(30);
+    const singleQuoted = "'" + String.raw`\&`.repeat(30);
+    const start = performance.now();
+    const blocks = parseCollisionEnml(
+      `d{a=${doubleQuoted}}s{a=${singleQuoted}}`,
+    );
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(blocks).toEqual([
+      { name: "d", values: { a: doubleQuoted } },
+      { name: "s", values: { a: singleQuoted } },
+    ]);
+  });
+});
 
 describe("collision parsing and resolution", () => {
   it("parses complete XYZ box physics", () => {
