@@ -11,6 +11,16 @@ updates:
       npm:
         patterns:
           - "*"
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Vitest 5 replaces the bench API that src/perf/__benchmarks__ uses.
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
+      # Node types follow engines.node (24.x).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: cargo
     directory: /src-tauri

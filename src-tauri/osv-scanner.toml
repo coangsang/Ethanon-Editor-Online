@@ -1,0 +1,28 @@
+# Advisories OSV-Scanner reports for Cargo.lock that have no fixed release.
+# All of them are "unmaintained" notices for crates that Tauri pulls in, so
+# they clear when Tauri replaces those crates. Review every entry by its
+# ignoreUntil date: drop it once it no longer appears, or renew it with a reason.
+
+# zvariant / zvariant_derive / zbus_names: pulled in by zbus 5 through
+# tauri-plugin-opener.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-06-01
+reason = "Unmaintained notice (zvariant) via zbus in tauri-plugin-opener; no replacement released."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-06-01
+reason = "Unmaintained notice (zbus_names) via zbus in tauri-plugin-opener; no replacement released."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-06-01
+reason = "Unmaintained notice (zvariant_derive) via zbus in tauri-plugin-opener; no replacement released."
+
+# chrono: listed in Cargo.lock as an optional dependency of serde_with, but
+# not enabled in this build (cargo tree does not include it).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-06-01
+reason = "Unmaintained notice; chrono is an unused optional dependency of serde_with here."
