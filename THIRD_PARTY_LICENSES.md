@@ -37501,7 +37501,7 @@ Upstream source: git+https://github.com/nodable/val-parsers.git
 Authors in package metadata: Amit Gupta (https://solothought.com)
 ```
 
-## npm:@tanstack/react-virtual@3.14.28 — MIT
+## npm:@tanstack/react-virtual@3.14.31 — MIT
 
 ### LICENSE
 
@@ -37529,7 +37529,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## npm:@tanstack/virtual-core@3.19.13 — MIT
+## npm:@tanstack/virtual-core@3.19.16 — MIT
 
 ### LICENSE
 
@@ -37907,7 +37907,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## npm:lucide-react@1.82.0 — ISC
+## npm:lucide-react@1.84.0 — ISC
 
 ### LICENSE
 
