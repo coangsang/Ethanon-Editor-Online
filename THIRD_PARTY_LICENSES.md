@@ -21756,7 +21756,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## cargo:serde_json@1.0.154 — MIT OR Apache-2.0
+## cargo:serde_json@1.0.157 — MIT OR Apache-2.0
 
 ### LICENSE-APACHE
 

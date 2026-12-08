@@ -1616,7 +1616,7 @@
     ]
   },
   {
-    "id": "cargo:serde_json@1.0.154",
+    "id": "cargo:serde_json@1.0.157",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -3078,7 +3078,7 @@
   },
   {
     "id": "lock:src-tauri/Cargo.lock",
-    "license": "sha256:ea097a45388833e737afbf0da22ae46eda77ae7c88e160506acc2e8f5a6d00d9",
+    "license": "sha256:101fa7561c204c7765bc6cca6ae7a1dd8a3c56931c6bf981467e43c6e8ce3743",
     "files": []
   }
 ]
