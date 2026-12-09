@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityInstance, ParticleSystemConfig } from '../../types';
-import { computeDragDelta, isParticleEmitterInViewport, getSelectionMode, projectParallaxPoint, resolveMarqueeSelection } from '../viewportMath';
+import { computeDragDelta, isParticleEmitterInViewport, getSelectionMode, isBoundsInMarquee, projectParallaxPoint, resolveMarqueeSelection } from '../viewportMath';
 
 describe('viewport drag math', () => {
   it('uses one integer-aligned delta for a multi-entity drag without grid snapping', () => {
@@ -167,5 +167,25 @@ describe('marquee selection', () => {
     expect(getSelectionMode({ ...keys, shiftKey: true })).toBe('add');
     expect(getSelectionMode({ ...keys, altKey: true })).toBe('subtract');
     expect(getSelectionMode({ ...keys, altKey: true, ctrlKey: true })).toBe('subtract');
+  });
+});
+
+describe('marquee hit test', () => {
+  const marquee = { x: 0, y: 0, width: 100, height: 100 };
+  const inside = { x: 10, y: 10, width: 20, height: 20 };
+  const partial = { x: 90, y: 90, width: 20, height: 20 };
+  const outside = { x: 120, y: 0, width: 10, height: 10 };
+
+  it('picks touched entities in intersect mode', () => {
+    expect(isBoundsInMarquee(inside, marquee, 'intersect')).toBe(true);
+    expect(isBoundsInMarquee(partial, marquee, 'intersect')).toBe(true);
+    expect(isBoundsInMarquee(outside, marquee, 'intersect')).toBe(false);
+  });
+
+  it('picks only fully enclosed entities in contain mode', () => {
+    expect(isBoundsInMarquee(inside, marquee, 'contain')).toBe(true);
+    expect(isBoundsInMarquee(partial, marquee, 'contain')).toBe(false);
+    expect(isBoundsInMarquee(outside, marquee, 'contain')).toBe(false);
+    expect(isBoundsInMarquee(marquee, marquee, 'contain')).toBe(true);
   });
 });

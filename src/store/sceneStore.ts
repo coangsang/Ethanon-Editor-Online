@@ -44,6 +44,7 @@ import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
 import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
+import { MARQUEE_SELECT_MODES, type MarqueeSelectMode } from '../canvas/viewportTypes';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
 import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
 
@@ -85,6 +86,16 @@ type FileWithRelativePath = File & { webkitRelativePath?: string };
 const RECENT_PROJECTS_KEY = 'ethanon_editor_recent_projects';
 const CLEAN_SCENE_FILE_KEY = 'ethanon_clean_scene_file';
 const CLAMP_ZOOM_TO_SCENE_KEY = 'ethanon_clamp_zoom_to_scene';
+const MARQUEE_SELECT_MODE_KEY = 'ethanon_marquee_select_mode';
+
+function getMarqueeSelectModeFromStorage(): MarqueeSelectMode {
+  try {
+    const val = localStorage.getItem(MARQUEE_SELECT_MODE_KEY);
+    return MARQUEE_SELECT_MODES.find((mode) => mode === val) ?? 'intersect';
+  } catch {
+    return 'intersect';
+  }
+}
 
 function getClampZoomToSceneFromStorage(): boolean {
   try {
@@ -176,6 +187,8 @@ interface SceneStore {
   clampZoomToScene: boolean;
   fitSceneRequest: { nonce: number } | null;
   toggleClampZoomToScene: () => void;
+  marqueeSelectMode: MarqueeSelectMode;
+  setMarqueeSelectMode: (mode: MarqueeSelectMode) => void;
   fitViewToScene: () => void;
   parallaxOriginNormalized: { x: number; y: number };
   parallaxPreviewActive: boolean;
@@ -346,6 +359,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   showPlacementProfiler: false,
   cleanSceneFile: getCleanSceneFileFromStorage(),
   clampZoomToScene: getClampZoomToSceneFromStorage(),
+  marqueeSelectMode: getMarqueeSelectModeFromStorage(),
   fitSceneRequest: null,
   parallaxOriginNormalized: { x: 0.5, y: 0.5 },
   parallaxPreviewActive: false,
@@ -1332,6 +1346,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       // ignore
     }
     set({ clampZoomToScene: next });
+  },
+  setMarqueeSelectMode: (mode) => {
+    try {
+      localStorage.setItem(MARQUEE_SELECT_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+    set({ marqueeSelectMode: mode });
   },
   fitViewToScene: () => {
     set(state => ({

@@ -12,6 +12,14 @@ export type Bounds = { x: number; y: number; width: number; height: number };
 export type SelectionMode = 'replace' | 'add' | 'subtract';
 
 /**
+ * Which entities a marquee picks: 'intersect' = any entity it touches,
+ * 'contain' = only entities whose bounds lie fully inside it.
+ */
+export type MarqueeSelectMode = 'intersect' | 'contain';
+
+export const MARQUEE_SELECT_MODES: readonly MarqueeSelectMode[] = ['intersect', 'contain'];
+
+/**
  * A left-button press on an entity that is not yet resolved: releasing it
  * within the drag threshold is a click, moving past it starts a marquee.
  */

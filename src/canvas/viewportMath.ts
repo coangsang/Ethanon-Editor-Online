@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import type { EntityInstance, EntityTemplate, EntityType, ParticleSystemConfig, SpriteAtlas } from '../types';
-import type { Bounds, DrawSortKey, RenderFrame, SelectionMode } from './viewportTypes';
+import type { Bounds, DrawSortKey, MarqueeSelectMode, RenderFrame, SelectionMode } from './viewportTypes';
 
 export const ALLOWED_SNAP_SIZES = [8, 16, 32, 64, 128, 256, 512, 1024] as const;
 export type SnapSize = typeof ALLOWED_SNAP_SIZES[number];
@@ -530,6 +530,31 @@ export function computeSceneFitCamera(
     x: viewportSize.width / 2 - centerX * fitZoom,
     y: viewportSize.height / 2 - centerY * fitZoom,
   };
+}
+
+/**
+ * Whether entity bounds are picked by a marquee rectangle (both in screen space).
+ * 'intersect' picks any overlap; 'contain' needs the bounds fully inside.
+ */
+export function isBoundsInMarquee(
+  bounds: Bounds,
+  marquee: Bounds,
+  mode: MarqueeSelectMode,
+): boolean {
+  if (mode === 'contain') {
+    return (
+      bounds.x >= marquee.x &&
+      bounds.y >= marquee.y &&
+      bounds.x + bounds.width <= marquee.x + marquee.width &&
+      bounds.y + bounds.height <= marquee.y + marquee.height
+    );
+  }
+  return (
+    bounds.x < marquee.x + marquee.width &&
+    bounds.x + bounds.width > marquee.x &&
+    bounds.y < marquee.y + marquee.height &&
+    bounds.y + bounds.height > marquee.y
+  );
 }
 
 /** Selection mode from the modifier keys: Alt subtracts, Ctrl/Cmd/Shift add. */

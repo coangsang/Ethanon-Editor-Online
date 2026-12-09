@@ -18,6 +18,7 @@ describe('ToolbarSettingsPopover', () => {
       showParticleFps: false,
       showPlacementProfiler: false,
       cleanSceneFile: false,
+      marqueeSelectMode: 'intersect',
     });
   });
 
@@ -89,6 +90,29 @@ describe('ToolbarSettingsPopover', () => {
     fireEvent.click(coordinateToggle!);
     expect(useSceneStore.getState().showCursorCoordinates).toBe(true);
     expect(screen.getByText('1 active settings')).toBeDefined();
+  });
+
+  it('switches the marquee selection mode and persists it', () => {
+    render(<ToolbarSettingsPopover />);
+
+    fireEvent.click(screen.getByRole('button', { name: /settings/i }));
+    const select = screen.getByLabelText('Marquee Selection') as HTMLSelectElement;
+    expect(select.value).toBe('intersect');
+    expect(screen.getByText('Select entities the box touches')).toBeDefined();
+
+    fireEvent.change(select, { target: { value: 'contain' } });
+    expect(useSceneStore.getState().marqueeSelectMode).toBe('contain');
+    expect(localStorage.getItem('ethanon_marquee_select_mode')).toBe('contain');
+    expect(screen.getByText('Select entities fully inside the box')).toBeDefined();
+  });
+
+  it('makes the popover scrollable within the window height', () => {
+    render(<ToolbarSettingsPopover />);
+
+    fireEvent.click(screen.getByRole('button', { name: /settings/i }));
+    const popover = screen.getByText('Viewport Display').closest('.toolbar-settings-popover');
+    expect(popover?.classList.contains('overflow-y-auto')).toBe(true);
+    expect(popover?.className).toContain('max-h-[calc(100vh-4rem)]');
   });
 
   it('closes popover on Escape key', () => {

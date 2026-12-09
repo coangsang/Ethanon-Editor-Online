@@ -13,6 +13,7 @@ import {
   computeSceneMinZoom,
   DEFAULT_VIEWPORT_ZOOM,
   getSelectionMode,
+  isBoundsInMarquee,
   resolveMarqueeSelection,
   screenToWorld,
   transformBounds,
@@ -665,19 +666,16 @@ export function useViewportInteractions({
             marH > MARQUEE_DRAG_THRESHOLD_PX
           ) {
             const selected: string[] = [];
-            const currentCamera = useSceneStore.getState().camera;
+            const { camera: currentCamera, marqueeSelectMode } =
+              useSceneStore.getState();
+            const marquee = { x: marX, y: marY, width: marW, height: marH };
             for (const [uid, sprite] of refs.spriteMapRef.current) {
               if (!sprite.visible) continue;
               const cachedBounds = refs.boundsMapRef.current.get(uid);
               const b = cachedBounds
                 ? transformBounds(cachedBounds, currentCamera)
                 : sprite.getBounds();
-              if (
-                b.x < marX + marW &&
-                b.x + b.width > marX &&
-                b.y < marY + marH &&
-                b.y + b.height > marY
-              ) {
+              if (isBoundsInMarquee(b, marquee, marqueeSelectMode)) {
                 selected.push(uid);
               }
             }
