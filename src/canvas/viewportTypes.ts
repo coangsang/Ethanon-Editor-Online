@@ -30,6 +30,11 @@ export type PendingEntityPress = {
   y: number;
   /** Selection mode from the modifiers held at press time. */
   mode: SelectionMode;
+  /**
+   * Rotate tool: moving past the threshold continues the rotation prepared at
+   * press instead of starting a marquee; a release within it cancels the rotation.
+   */
+  rotates: boolean;
 };
 
 export type DrawSortKey = {
@@ -126,6 +131,8 @@ export type ViewportRefs = {
   marqueeStartRef: { current: { x: number; y: number } };
   marqueeJustCompletedRef: { current: boolean };
   marqueeModeRef: { current: SelectionMode };
+  /** Entity the current marquee was started from (null for a background press). */
+  marqueeOriginUidRef: { current: string | null };
   pendingEntityPressRef: { current: PendingEntityPress | null };
   isPanningRef: { current: boolean };
   lastPanPosRef: { current: { x: number; y: number } };

@@ -68,6 +68,7 @@ function createMockRefs(): ViewportRefs {
     marqueeStartRef: { current: { x: 0, y: 0 } },
     marqueeJustCompletedRef: { current: false },
     marqueeModeRef: { current: 'replace' },
+    marqueeOriginUidRef: { current: null },
     pendingEntityPressRef: { current: null },
     isPanningRef: { current: false },
     lastPanPosRef: { current: { x: 0, y: 0 } },

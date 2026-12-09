@@ -63,6 +63,7 @@ export function useViewportRefs(): ViewportRefs {
   const marqueeStartRef = useRef({ x: 0, y: 0 });
   const marqueeJustCompletedRef = useRef(false);
   const marqueeModeRef = useRef<SelectionMode>('replace');
+  const marqueeOriginUidRef = useRef<string | null>(null);
   const pendingEntityPressRef = useRef<PendingEntityPress | null>(null);
   const isPanningRef = useRef(false);
   const lastPanPosRef = useRef({ x: 0, y: 0 });
@@ -120,6 +121,7 @@ export function useViewportRefs(): ViewportRefs {
     marqueeStartRef,
     marqueeJustCompletedRef,
     marqueeModeRef,
+    marqueeOriginUidRef,
     pendingEntityPressRef,
     isPanningRef,
     lastPanPosRef,

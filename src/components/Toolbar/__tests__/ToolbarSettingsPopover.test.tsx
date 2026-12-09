@@ -24,6 +24,7 @@ describe('ToolbarSettingsPopover', () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.removeItem('ethanon_marquee_select_mode');
   });
 
   it('renders Settings button and toggles the popover', () => {
