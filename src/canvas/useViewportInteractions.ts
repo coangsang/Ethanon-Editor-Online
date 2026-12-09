@@ -12,10 +12,17 @@ import {
   computeDragDelta,
   computeSceneMinZoom,
   DEFAULT_VIEWPORT_ZOOM,
+  getSelectionMode,
+  resolveMarqueeSelection,
   screenToWorld,
   transformBounds,
 } from "./viewportMath";
-import type { AxisConstraint, LiveUpdate, ViewportRefs } from "./viewportTypes";
+import type {
+  AxisConstraint,
+  LiveUpdate,
+  SelectionMode,
+  ViewportRefs,
+} from "./viewportTypes";
 import { transformEventBus } from "../store/TransformEventBus";
 
 type UseViewportInteractionsParams = {
@@ -29,6 +36,58 @@ type UseViewportInteractionsParams = {
   ) => void;
   setParallaxOriginNormalized: (origin: { x: number; y: number }) => void;
 };
+
+/** Screen-space movement (px) that turns a press into a marquee drag. */
+const MARQUEE_DRAG_THRESHOLD_PX = 4;
+
+/**
+ * Plain click on an entity: selects it (keeping a multi-selection that already
+ * includes it); two clicks within 350ms scroll the Hierarchy to it.
+ */
+function clickEntity(
+  refs: ViewportRefs,
+  uid: string,
+  selectedUIDs: readonly string[],
+) {
+  const store = useSceneStore.getState();
+  const now = Date.now();
+  const lastClick = refs.lastSceneEntityClickRef.current;
+  if (lastClick && lastClick.uid === uid && now - lastClick.time <= 350) {
+    store.scrollHierarchyToEntity(uid);
+    refs.lastSceneEntityClickRef.current = null;
+  } else {
+    refs.lastSceneEntityClickRef.current = { uid, time: now };
+  }
+
+  if (!selectedUIDs.includes(uid)) {
+    store.selectEntity(uid);
+  }
+}
+
+/**
+ * Applies a resolved click on an entity: replace = plain click, add = toggle
+ * (Ctrl/Cmd/Shift), subtract = remove from the selection (Alt).
+ */
+function applyEntityClick(refs: ViewportRefs, uid: string, mode: SelectionMode) {
+  const store = useSceneStore.getState();
+  if (mode === "add") {
+    store.toggleSelection(uid);
+  } else if (mode === "subtract") {
+    if (store.selectedUIDs.includes(uid)) {
+      store.setSelection(store.selectedUIDs.filter((suid) => suid !== uid));
+    }
+  } else {
+    clickEntity(refs, uid, store.selectedUIDs);
+  }
+}
+
+/** Press-time modifiers win; otherwise use those held at release. */
+function combineSelectionModes(
+  pressMode: SelectionMode,
+  releaseMode: SelectionMode,
+): SelectionMode {
+  return pressMode !== "replace" ? pressMode : releaseMode;
+}
 
 export function useViewportInteractions({
   refs,
@@ -171,34 +230,29 @@ export function useViewportInteractions({
       e.stopPropagation();
 
       const worldPos = screenToWorld(e.global.x, e.global.y, camera);
-
-      if (e.shiftKey) {
-        // Shift+click: toggle selection, no drag
-        store.toggleSelection(capturedUID);
-        refs.entityClickHandledRef.current = true;
-        return;
-      }
+      const mode = getSelectionMode(e);
 
       refs.entityClickHandledRef.current = true;
 
-      // Double-click check: 2 clicks on same entity within 350ms scrolls Hierarchy list to entity
-      const now = Date.now();
-      const lastClick = refs.lastSceneEntityClickRef.current;
-      if (
-        lastClick &&
-        lastClick.uid === capturedUID &&
-        now - lastClick.time <= 350
-      ) {
-        store.scrollHierarchyToEntity(capturedUID);
-        refs.lastSceneEntityClickRef.current = null;
-      } else {
-        refs.lastSceneEntityClickRef.current = { uid: capturedUID, time: now };
+      if (tool !== "rotate") {
+        // Defer: release within the drag threshold is a click (resolved on
+        // mouseup), moving past it turns into a marquee (see onMouseMove).
+        refs.pendingEntityPressRef.current = {
+          uid: capturedUID,
+          x: e.global.x,
+          y: e.global.y,
+          mode,
+        };
+        return;
       }
 
-      // Select entity (keep selection if already included)
-      if (!selectedUIDs.includes(capturedUID)) {
-        store.selectEntity(capturedUID);
+      if (mode !== "replace") {
+        // Ctrl/Shift+click toggles, Alt+click removes; no rotate
+        applyEntityClick(refs, capturedUID, mode);
+        return;
       }
+
+      clickEntity(refs, capturedUID, selectedUIDs);
 
       // Re-read selection after potential update
       const refreshedStore = useSceneStore.getState();
@@ -332,6 +386,7 @@ export function useViewportInteractions({
           // Mousedown on background — start marquee
           const rect = canvas.getBoundingClientRect();
           refs.isMarqueeRef.current = true;
+          refs.marqueeModeRef.current = getSelectionMode(e);
           refs.marqueeStartRef.current = {
             x: e.clientX - rect.left,
             y: e.clientY - rect.top,
@@ -376,6 +431,23 @@ export function useViewportInteractions({
         const dy = e.clientY - refs.lastPanPosRef.current.y;
         refs.lastPanPosRef.current = { x: e.clientX, y: e.clientY };
         setCamera({ x: camera.x + dx, y: camera.y + dy });
+      }
+
+      const pendingPress = refs.pendingEntityPressRef.current;
+      if (pendingPress && !refs.isMarqueeRef.current) {
+        const ex = e.clientX - rect.left;
+        const ey = e.clientY - rect.top;
+        if (
+          Math.abs(ex - pendingPress.x) > MARQUEE_DRAG_THRESHOLD_PX ||
+          Math.abs(ey - pendingPress.y) > MARQUEE_DRAG_THRESHOLD_PX
+        ) {
+          // Press on an entity became a drag: start a marquee from the press point
+          refs.pendingEntityPressRef.current = null;
+          refs.entityClickHandledRef.current = false;
+          refs.isMarqueeRef.current = true;
+          refs.marqueeModeRef.current = pendingPress.mode;
+          refs.marqueeStartRef.current = { x: pendingPress.x, y: pendingPress.y };
+        }
       }
 
       if (refs.isMarqueeRef.current) {
@@ -558,6 +630,17 @@ export function useViewportInteractions({
           refs.isPanningRef.current = false;
         }
 
+        // Press on an entity released within the drag threshold: a click
+        const pendingPress = refs.pendingEntityPressRef.current;
+        if (pendingPress) {
+          refs.pendingEntityPressRef.current = null;
+          applyEntityClick(
+            refs,
+            pendingPress.uid,
+            combineSelectionModes(pendingPress.mode, getSelectionMode(e)),
+          );
+        }
+
         // End marquee
         if (refs.isMarqueeRef.current) {
           refs.isMarqueeRef.current = false;
@@ -570,8 +653,17 @@ export function useViewportInteractions({
           const marY = Math.min(sy, ey);
           const marW = Math.abs(ex - sx);
           const marH = Math.abs(ey - sy);
+          // Ctrl/Cmd/Shift adds, Alt subtracts (held at press or release)
+          const mode = combineSelectionModes(
+            refs.marqueeModeRef.current,
+            getSelectionMode(e),
+          );
+          refs.marqueeModeRef.current = "replace";
 
-          if (marW > 4 || marH > 4) {
+          if (
+            marW > MARQUEE_DRAG_THRESHOLD_PX ||
+            marH > MARQUEE_DRAG_THRESHOLD_PX
+          ) {
             const selected: string[] = [];
             const currentCamera = useSceneStore.getState().camera;
             for (const [uid, sprite] of refs.spriteMapRef.current) {
@@ -589,8 +681,11 @@ export function useViewportInteractions({
                 selected.push(uid);
               }
             }
-            useSceneStore.getState().setSelection(selected);
-          } else {
+            const store = useSceneStore.getState();
+            store.setSelection(
+              resolveMarqueeSelection(store.selectedUIDs, selected, mode),
+            );
+          } else if (mode === "replace") {
             useSceneStore.getState().setSelection([]);
           }
 

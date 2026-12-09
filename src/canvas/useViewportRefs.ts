@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import * as PIXI from 'pixi.js';
 import { ParticleSystemRuntime } from './particleSystem';
-import type { Bounds, MeshSyncRefs, ParticleCullingEntry, ParticleHostState, ViewportRefs } from './viewportTypes';
+import type { Bounds, MeshSyncRefs, ParticleCullingEntry, ParticleHostState, PendingEntityPress, SelectionMode, ViewportRefs } from './viewportTypes';
 
 export function useViewportRefs(): ViewportRefs {
   const initialMeshSyncRefs: MeshSyncRefs = {
@@ -62,6 +62,8 @@ export function useViewportRefs(): ViewportRefs {
   const isMarqueeRef = useRef(false);
   const marqueeStartRef = useRef({ x: 0, y: 0 });
   const marqueeJustCompletedRef = useRef(false);
+  const marqueeModeRef = useRef<SelectionMode>('replace');
+  const pendingEntityPressRef = useRef<PendingEntityPress | null>(null);
   const isPanningRef = useRef(false);
   const lastPanPosRef = useRef({ x: 0, y: 0 });
   const updateSelectionOutlinesRef = useRef(() => {});
@@ -117,6 +119,8 @@ export function useViewportRefs(): ViewportRefs {
     isMarqueeRef,
     marqueeStartRef,
     marqueeJustCompletedRef,
+    marqueeModeRef,
+    pendingEntityPressRef,
     isPanningRef,
     lastPanPosRef,
     updateSelectionOutlinesRef,

@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import type { EntityInstance, EntityTemplate, EntityType, ParticleSystemConfig, SpriteAtlas } from '../types';
-import type { Bounds, DrawSortKey, RenderFrame } from './viewportTypes';
+import type { Bounds, DrawSortKey, RenderFrame, SelectionMode } from './viewportTypes';
 
 export const ALLOWED_SNAP_SIZES = [8, 16, 32, 64, 128, 256, 512, 1024] as const;
 export type SnapSize = typeof ALLOWED_SNAP_SIZES[number];
@@ -530,4 +530,43 @@ export function computeSceneFitCamera(
     x: viewportSize.width / 2 - centerX * fitZoom,
     y: viewportSize.height / 2 - centerY * fitZoom,
   };
+}
+
+/** Selection mode from the modifier keys: Alt subtracts, Ctrl/Cmd/Shift add. */
+export function getSelectionMode(e: {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}): SelectionMode {
+  if (e.altKey) return 'subtract';
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return 'add';
+  return 'replace';
+}
+
+/**
+ * Resolves the selection produced by a finished marquee drag.
+ * - replace: the hits become the selection.
+ * - add: keeps the current selection and appends new hits.
+ * - subtract: removes the hits from the current selection.
+ */
+export function resolveMarqueeSelection(
+  currentUIDs: readonly string[],
+  hitUIDs: readonly string[],
+  mode: SelectionMode,
+): string[] {
+  if (mode === 'replace') return [...hitUIDs];
+  if (mode === 'subtract') {
+    const hits = new Set(hitUIDs);
+    return currentUIDs.filter((uid) => !hits.has(uid));
+  }
+  const merged = [...currentUIDs];
+  const seen = new Set(currentUIDs);
+  for (const uid of hitUIDs) {
+    if (!seen.has(uid)) {
+      seen.add(uid);
+      merged.push(uid);
+    }
+  }
+  return merged;
 }

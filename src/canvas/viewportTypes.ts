@@ -5,6 +5,25 @@ import type { ParticleSystemRuntime } from './particleSystem';
 
 export type Bounds = { x: number; y: number; width: number; height: number };
 
+/**
+ * How a click or marquee combines with the current selection:
+ * replace (no modifier), add (Ctrl/Cmd/Shift) or subtract (Alt).
+ */
+export type SelectionMode = 'replace' | 'add' | 'subtract';
+
+/**
+ * A left-button press on an entity that is not yet resolved: releasing it
+ * within the drag threshold is a click, moving past it starts a marquee.
+ */
+export type PendingEntityPress = {
+  uid: string;
+  /** Canvas-relative screen position of the press. */
+  x: number;
+  y: number;
+  /** Selection mode from the modifiers held at press time. */
+  mode: SelectionMode;
+};
+
 export type DrawSortKey = {
   depth: number;
   pieceOrder: number;
@@ -98,6 +117,8 @@ export type ViewportRefs = {
   isMarqueeRef: { current: boolean };
   marqueeStartRef: { current: { x: number; y: number } };
   marqueeJustCompletedRef: { current: boolean };
+  marqueeModeRef: { current: SelectionMode };
+  pendingEntityPressRef: { current: PendingEntityPress | null };
   isPanningRef: { current: boolean };
   lastPanPosRef: { current: { x: number; y: number } };
   updateSelectionOutlinesRef: { current: () => void };

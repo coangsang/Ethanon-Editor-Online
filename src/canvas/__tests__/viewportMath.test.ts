@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityInstance, ParticleSystemConfig } from '../../types';
-import { computeDragDelta, isParticleEmitterInViewport, projectParallaxPoint } from '../viewportMath';
+import { computeDragDelta, isParticleEmitterInViewport, getSelectionMode, projectParallaxPoint, resolveMarqueeSelection } from '../viewportMath';
 
 describe('viewport drag math', () => {
   it('uses one integer-aligned delta for a multi-entity drag without grid snapping', () => {
@@ -139,5 +139,33 @@ describe('particle viewport culling', () => {
       viewport,
       zAxisDirection,
     )).toBe(true);
+  });
+});
+
+describe('marquee selection', () => {
+  it('replaces the current selection without a modifier', () => {
+    expect(resolveMarqueeSelection(['a', 'b'], ['c'], 'replace')).toEqual(['c']);
+  });
+
+  it('keeps the current selection and appends new hits with a modifier', () => {
+    expect(resolveMarqueeSelection(['a', 'b'], ['b', 'c', 'd'], 'add')).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('keeps the current selection when an additive marquee hits nothing', () => {
+    expect(resolveMarqueeSelection(['a'], [], 'add')).toEqual(['a']);
+  });
+
+  it('removes the hits from the current selection in subtract mode', () => {
+    expect(resolveMarqueeSelection(['a', 'b', 'c'], ['b', 'x'], 'subtract')).toEqual(['a', 'c']);
+  });
+
+  it('maps modifier keys to a selection mode, Alt taking precedence', () => {
+    const keys = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+    expect(getSelectionMode(keys)).toBe('replace');
+    expect(getSelectionMode({ ...keys, ctrlKey: true })).toBe('add');
+    expect(getSelectionMode({ ...keys, metaKey: true })).toBe('add');
+    expect(getSelectionMode({ ...keys, shiftKey: true })).toBe('add');
+    expect(getSelectionMode({ ...keys, altKey: true })).toBe('subtract');
+    expect(getSelectionMode({ ...keys, altKey: true, ctrlKey: true })).toBe('subtract');
   });
 });
