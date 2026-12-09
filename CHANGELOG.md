@@ -5,8 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Character (monster) preview in the viewport. No scene or prefab format changes:
-every character display setting is editor-only and is not saved to the scene.
+Character (monster) preview and multi-select in the viewport. No scene or prefab
+format changes: every character display setting and the marquee selection mode are
+editor-only and are not saved to the scene.
 
 ### Added
 
@@ -45,6 +46,30 @@ every character display setting is editor-only and is not saved to the scene.
     confused, damage).
   - Shows the path and a warning when the referenced `.character` file is missing.
 
+- **Viewport: multi-select**
+  - Ctrl/Cmd/Shift+click toggles an entity in the selection; Alt+click removes it.
+    A plain click on an entity in a multi-selection selects only that entity.
+  - Marquee with Ctrl/Cmd/Shift adds to the selection; with Alt it subtracts.
+    A modifier-click on empty space keeps the current selection.
+  - With the Select, Move, and Rotate tools, pressing on an entity and dragging
+    more than 4 px starts a marquee from the press point; a shorter drag counts as a
+    click. A plain drag with the Rotate tool still rotates, starting after that
+    threshold.
+  - Escape or switching away from the window cancels a pending press or marquee.
+- **Settings**
+  - Selection > Marquee Selection: Touch (default) selects every entity the box
+    overlaps; Fully inside selects only entities enclosed by the box. Applies to
+    replace, add, and subtract marquees and is remembered in the browser.
+
 ### Changed
 
+- The Settings popover is capped to the window height and scrolls.
+
 - Inspector sprite cut fields are labelled Col (x) and Row (y).
+
+### Fixed
+
+- Releasing the mouse outside the viewport no longer swallows the next click.
+- Collision data parsing no longer hangs on an unterminated quoted value that
+  contains many backslashes (exponential regex backtracking). Valid values parse
+  the same as before.
