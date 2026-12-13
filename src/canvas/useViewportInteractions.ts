@@ -269,6 +269,13 @@ export function useViewportInteractions({
 
       refs.entityClickHandledRef.current = true;
 
+      // A touch tap sends its mouse events only after the finger lifts, starting
+      // with a button-less mousemove that would cancel a deferred press.
+      if (e.pointerType === "touch") {
+        applyEntityClick(refs, capturedUID, mode);
+        return;
+      }
+
       // Defer: a release within the drag threshold is a click (resolved on
       // mouseup); moving past it starts a marquee (see onMouseMove), or, for a
       // plain press with the rotate tool, continues the rotation prepared below.
@@ -1026,6 +1033,7 @@ export function useViewportInteractions({
           refs.isDraggingEntityRef.current ||
           refs.isRotatingRef.current ||
           refs.isMarqueeRef.current ||
+          refs.pendingEntityPressRef.current ||
           store.selectedUIDs.length === 0
         ) {
           return;

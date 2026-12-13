@@ -189,10 +189,12 @@ describe('useViewportInteractions viewport selection', () => {
     uid: string,
     x: number,
     y: number,
-    modifiers: Modifiers = {}
+    modifiers: Modifiers = {},
+    pointerType: string = 'mouse'
   ) {
     result.current.onEntityPointerDown(uid, {
       button: 0,
+      pointerType,
       global: { x, y },
       altKey: modifiers.altKey ?? false,
       ctrlKey: modifiers.ctrlKey ?? false,
@@ -497,6 +499,27 @@ describe('useViewportInteractions viewport selection', () => {
       canvas.dispatchEvent(withoutCtrl);
       expect(withoutCtrl.defaultPrevented).toBe(false);
     });
+
+    it('G8: Delete does nothing while pendingEntityPressRef is set and works after release', () => {
+      const result = setupHook();
+      useSceneStore.setState({ tool: 'select', selectedUIDs: ['c'] });
+      const originalDeleteSelected = useSceneStore.getState().deleteSelected;
+      const deleteSelected = vi.fn();
+      useSceneStore.setState({ deleteSelected });
+      try {
+        pressEntity(result, 'a', 10, 10);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+        expect(deleteSelected).not.toHaveBeenCalled();
+
+        releaseMouse(10, 10);
+        expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+        expect(deleteSelected).toHaveBeenCalledTimes(1);
+      } finally {
+        useSceneStore.setState({ deleteSelected: originalDeleteSelected });
+      }
+    });
   });
 
   describe('R. Rotate tool', () => {
@@ -574,6 +597,52 @@ describe('useViewportInteractions viewport selection', () => {
       expect(refs.isMarqueeRef.current).toBe(true);
       releaseMouse(60, 15, { altKey: true });
       expect(useSceneStore.getState().selectedUIDs).toEqual(['c']);
+    });
+  });
+
+  describe('T. Touch tap', () => {
+    it('T1: touch tap selects immediately and ignores compatibility events', () => {
+      const result = setupHook();
+      useSceneStore.setState({ tool: 'select', selectedUIDs: ['c'] });
+      pressEntity(result, 'a', 10, 10, {}, 'touch');
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+      expect(refs.pendingEntityPressRef.current).toBeNull();
+
+      moveMouse(10, 10, 0);
+      pressBackground(10, 10);
+      releaseMouse(10, 10);
+      result.current.onViewportClick();
+
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+      expect(refs.isMarqueeRef.current).toBe(false);
+    });
+
+    it('T2: touch tap with ctrlKey toggles selection and preserves it through compatibility events', () => {
+      const result = setupHook();
+      useSceneStore.setState({ tool: 'select', selectedUIDs: ['c'] });
+      pressEntity(result, 'a', 10, 10, { ctrlKey: true }, 'touch');
+
+      moveMouse(10, 10, 0);
+      pressBackground(10, 10);
+      releaseMouse(10, 10);
+      result.current.onViewportClick();
+
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['c', 'a']);
+    });
+
+    it('T3: touch tap with rotate tool does not start rotation and selects without updateWorldTransform', () => {
+      const result = setupHook();
+      useSceneStore.setState({ tool: 'rotate', selectedUIDs: [] });
+      pressEntity(result, 'a', 10, 10, {}, 'touch');
+      expect(refs.isRotatingRef.current).toBe(false);
+
+      moveMouse(10, 10, 0);
+      pressBackground(10, 10);
+      releaseMouse(10, 10);
+      result.current.onViewportClick();
+
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+      expect(updateWorldTransform).not.toHaveBeenCalled();
     });
   });
 });
