@@ -4,6 +4,7 @@ import { parseScene, parseEntityTemplate } from '../io/parseScene';
 import { parseTextureAtlas } from '../io/parseTextureAtlas';
 import { serializeScene } from '../io/serializeScene';
 import { serializePrefab } from '../io/serializePrefab';
+import { parseClipboardEntities, serializeClipboardEntities } from '../io/clipboardEntities';
 import { computeLocalFromWorld } from '../utils/transformMath';
 import { ensureEntExtension, entityHasFileNameTag, findEntitiesWithInvalidCollision } from '../utils/entityTemplate';
 import { instantiatePrefab, cloneEntityTree } from '../utils/prefabUtils';
@@ -43,7 +44,7 @@ import { generatePrefabThumbnail } from '../utils/generatePrefabThumbnail';
 import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
-import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
+import { DEFAULT_VIEWPORT_ZOOM, computeDragDelta } from '../canvas/viewportMath';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
 import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
 
@@ -202,12 +203,16 @@ interface SceneStore {
   updateEntity: (uid: string, patch: Partial<EntityInstance>) => void;
   updateWorldTransform: (patches: WorldTransformPatch[], preservePatchedTransforms?: boolean) => void;
   updateLocalTransform: (uid: string, patch: LocalTransformPatch) => void;
-  clipboard: EntityInstance[] | null;
   deleteEntity: (uid: string) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
-  copySelected: () => void;
-  pasteClipboard: () => void;
+  /** Returns the selected entities and their descendants as XML, or null when nothing is selected. */
+  copySelectedAsXml: () => string | null;
+  /**
+   * Adds the entities described by the XML, centering their roots on `target` (world coordinates).
+   * Returns false, leaving the scene untouched, when the XML holds none.
+   */
+  pasteEntitiesFromXml: (xml: string, target: { x: number; y: number }) => boolean;
   setParentEntities: (childUids: string[], parentUid: string | null) => void;
   selectEntity: (uid: string | null) => void;
   setSelection: (uids: string[]) => void;
@@ -301,7 +306,6 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   tool: 'select',
   placingTemplate: null,
   placingPrefab: null,
-  clipboard: null,
   axisConstraint: 'free',
   showGrid: true,
   showCursorCoordinates: true,
@@ -1048,26 +1052,38 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     });
   },
 
-  copySelected: () => {
+  copySelectedAsXml: () => {
     get().flushInspectorEdits();
     const { scene, selectedUIDs } = get();
-    if (selectedUIDs.length === 0) return;
+    if (selectedUIDs.length === 0) return null;
 
     const allTargetUIDs = getAllDescendantUIDs(scene.entities, new Set(selectedUIDs));
-    const copiedEntities = scene.entities.filter(e => allTargetUIDs.has(e.editorEntityUID));
-    if (copiedEntities.length === 0) return;
-
-    set({ clipboard: JSON.parse(JSON.stringify(copiedEntities)) });
+    return serializeClipboardEntities(scene.entities, allTargetUIDs);
   },
 
-  pasteClipboard: () => {
-    get().flushInspectorEdits();
-    const { scene, clipboard, history, historyIndex } = get();
-    if (!clipboard || clipboard.length === 0) return;
+  pasteEntitiesFromXml: (xml, target) => {
+    const pastedEntities = parseClipboardEntities(xml);
+    if (!pastedEntities) return false;
 
-    const { combinedEntities, newRootUids } = cloneEntityTree(clipboard, scene.entities, {
-      positionOffset: { x: 16, y: 16 },
-    });
+    const pastedUids = new Set(pastedEntities.map(e => e.editorEntityUID));
+    const roots = pastedEntities.filter(e => !e.editorParentEntity || !pastedUids.has(e.editorParentEntity));
+    if (roots.length === 0) return false;
+
+    get().flushInspectorEdits();
+    const { scene, history, historyIndex, snapToGrid, gridSize } = get();
+    // Same center as the move gizmo, and same rounding and snapping as dragging the selection.
+    const center = {
+      x: roots.reduce((sum, e) => sum + e.position.x, 0) / roots.length,
+      y: roots.reduce((sum, e) => sum + e.position.y, 0) / roots.length,
+    };
+    const positionOffset = computeDragDelta(
+      roots[0].position,
+      { x: target.x - center.x, y: target.y - center.y },
+      'free',
+      snapToGrid,
+      gridSize,
+    );
+    const { combinedEntities, newRootUids } = cloneEntityTree(pastedEntities, scene.entities, { positionOffset });
 
     const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
     set({
@@ -1075,6 +1091,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       selectedUIDs: newRootUids,
       ...hist,
     });
+    return true;
   },
 
   setParentEntities: (childUidsOrIds, parentUidOrId) => {

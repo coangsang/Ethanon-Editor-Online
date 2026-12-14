@@ -5,6 +5,7 @@ import { useEntityCustomRenderer } from './useEntityCustomRenderer';
 import { usePixiStage } from './usePixiStage';
 import { usePlacePreviewRenderer } from './usePlacePreviewRenderer';
 import { useViewportInteractions } from './useViewportInteractions';
+import { useEntityClipboard } from './useEntityClipboard';
 import { useViewportRefs } from './useViewportRefs';
 import { useViewportSelection } from './useViewportSelection';
 import { ViewportStatsOverlay } from './ViewportStatsOverlay';
@@ -71,6 +72,8 @@ export function Viewport() {
     updateWorldTransform,
     setParallaxOriginNormalized,
   });
+
+  useEntityClipboard(containerRef);
 
   useEntityMeshRenderer({
     refs,

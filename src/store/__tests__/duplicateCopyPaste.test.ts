@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { parseClipboardEntities } from '../../io/clipboardEntities';
 import { useSceneStore } from '../sceneStore';
 
 const SCENE_WITH_HIERARCHY_XML = `
@@ -75,12 +76,11 @@ describe('Entity Duplicate, Copy, and Paste', () => {
   it('copies and pastes entities into the scene', () => {
     const store = useSceneStore.getState();
     store.selectEntity('parent-uid');
-    store.copySelected();
+    const xml = store.copySelectedAsXml();
+    expect(xml).not.toBeNull();
+    expect(parseClipboardEntities(xml!)).toHaveLength(2);
 
-    expect(useSceneStore.getState().clipboard).not.toBeNull();
-    expect(useSceneStore.getState().clipboard?.length).toBe(2);
-
-    store.pasteClipboard();
+    expect(store.pasteEntitiesFromXml(xml!, { x: 0, y: 0 })).toBe(true);
 
     const entities = useSceneStore.getState().scene.entities;
     expect(entities.length).toBe(4);
@@ -105,5 +105,121 @@ describe('Entity Duplicate, Copy, and Paste', () => {
 
     useSceneStore.getState().redo();
     expect(useSceneStore.getState().scene.entities.length).toBe(4);
+  });
+
+  it('returns null when nothing is selected', () => {
+    expect(useSceneStore.getState().copySelectedAsXml()).toBeNull();
+  });
+
+  it('pastes several roots with new ids, UIDs, and remapped internal refs', () => {
+    const { scene } = useSceneStore.getState();
+    useSceneStore.setState({
+      scene: {
+        ...scene,
+        entities: [
+          ...scene.entities.map(e => e.editorEntityUID === 'child-uid' ? {
+            ...e,
+            customData: [{
+              type: 'int', name: 'target', value: '3',
+              refEditorUID: 'other-uid', refType: 'baseData' as const, refValue: 'id',
+            }],
+          } : e),
+          {
+            ...scene.entities[0],
+            id: 3, editorEntityUID: 'other-uid', editorEntityName: 'Other', position: { x: 5, y: 6, z: 7 },
+          },
+        ],
+      },
+    });
+    const store = useSceneStore.getState();
+    store.setSelection(['parent-uid', 'other-uid']);
+    // Roots at (100, 200) and (5, 6) are centered on (52.5, 103); this target moves them by (100, 100).
+    store.pasteEntitiesFromXml(store.copySelectedAsXml()!, { x: 152.5, y: 203 });
+
+    const { scene: after, selectedUIDs } = useSceneStore.getState();
+    expect(after.entities).toHaveLength(6);
+    expect(new Set(after.entities.map(e => e.id)).size).toBe(6);
+    expect(new Set(after.entities.map(e => e.editorEntityUID)).size).toBe(6);
+
+    const [parent, child, other] = after.entities.slice(3);
+    expect(selectedUIDs).toEqual([parent.editorEntityUID, other.editorEntityUID]);
+    expect(child.editorParentEntity).toBe(parent.editorEntityUID);
+    expect(parent.position).toEqual({ x: 200, y: 300, z: 0 });
+    expect(child.position).toEqual({ x: 250, y: 350, z: 0 });
+    expect(child.localPosition).toEqual({ x: 50, y: 50, z: 0, angle: 0 });
+    expect(other.position).toEqual({ x: 105, y: 106, z: 7 });
+    expect(child.customData[0]).toMatchObject({
+      refEditorUID: other.editorEntityUID,
+      value: String(other.id),
+    });
+  });
+
+  it('reattaches to an outside parent that exists in the target scene', () => {
+    const store = useSceneStore.getState();
+    store.selectEntity('child-uid');
+    store.pasteEntitiesFromXml(store.copySelectedAsXml()!, { x: 300, y: 400 });
+
+    const pasted = useSceneStore.getState().scene.entities[2];
+    expect(pasted.editorParentEntity).toBe('parent-uid');
+    expect(pasted.position).toEqual({ x: 300, y: 400, z: 0 });
+    expect(pasted.localPosition).toEqual({ x: 200, y: 200, z: 0, angle: 0 });
+  });
+
+  it('pastes into another scene as a root when the parent is missing, in one undo step', () => {
+    const store = useSceneStore.getState();
+    store.selectEntity('child-uid');
+    const xml = store.copySelectedAsXml()!;
+
+    store.loadScene('<Ethanon><SceneProperties /><EntitiesInScene /></Ethanon>');
+    const before = useSceneStore.getState().scene;
+    expect(before.entities).toHaveLength(0);
+    expect(store.pasteEntitiesFromXml(xml, { x: -20, y: 30 })).toBe(true);
+
+    const { scene, selectedUIDs, history } = useSceneStore.getState();
+    expect(scene.entities).toHaveLength(1);
+    expect(scene.entities[0].editorParentEntity).toBeUndefined();
+    expect(scene.entities[0].localPosition).toBeUndefined();
+    expect(scene.entities[0].position).toEqual({ x: -20, y: 30, z: 0 });
+    expect(selectedUIDs).toEqual([scene.entities[0].editorEntityUID]);
+    expect(history).toHaveLength(2);
+
+    useSceneStore.getState().undo();
+    expect(useSceneStore.getState().scene).toEqual(before);
+  });
+
+  it('moves children with their parent when the XML has no LocalPosition', () => {
+    const entities = SCENE_WITH_HIERARCHY_XML.replace(/<LocalPosition[^>]*>/, '');
+    useSceneStore.getState().loadScene('<Ethanon><EntitiesInScene /></Ethanon>');
+    expect(useSceneStore.getState().pasteEntitiesFromXml(entities, { x: 0, y: 0 })).toBe(true);
+    expect(useSceneStore.getState().scene.entities.map(e => e.position)).toEqual([
+      { x: 0, y: 0, z: 0 },
+      { x: 50, y: 50, z: 0 },
+    ]);
+  });
+
+  it('snaps the pasted root to the grid when snapping is enabled', () => {
+    const store = useSceneStore.getState();
+    store.selectEntity('parent-uid');
+    useSceneStore.setState({ snapToGrid: true, gridSize: 32 });
+    try {
+      store.pasteEntitiesFromXml(store.copySelectedAsXml()!, { x: 70, y: -50 });
+    } finally {
+      useSceneStore.setState({ snapToGrid: false, gridSize: 16 });
+    }
+    expect(useSceneStore.getState().scene.entities[2].position).toEqual({ x: 64, y: -64, z: 0 });
+  });
+
+  it('ignores XML whose parents form a loop', () => {
+    const node = (uid: string, parent: string) =>
+      `<Entity editorEntityUID="${uid}" editorParentEntity="${parent}"><EntityName>a.ent</EntityName><Position x="0" y="0" z="0" angle="0" /></Entity>`;
+    expect(useSceneStore.getState().pasteEntitiesFromXml(node('a', 'b') + node('b', 'a'), { x: 0, y: 0 })).toBe(false);
+    expect(useSceneStore.getState().scene.entities).toHaveLength(2);
+  });
+
+  it('leaves the scene, selection, and history untouched for text that is not entity XML', () => {
+    useSceneStore.getState().selectEntity('parent-uid');
+    const before = useSceneStore.getState();
+    expect(before.pasteEntitiesFromXml('hello', { x: 0, y: 0 })).toBe(false);
+    expect(useSceneStore.getState()).toBe(before);
   });
 });

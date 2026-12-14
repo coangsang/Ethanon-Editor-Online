@@ -184,6 +184,39 @@ export const SCENE_XML_BUILDER_OPTIONS = {
   ],
 };
 
+/** Builds one scene `<Entity>` node. Custom-data refs must already be synced by the caller. */
+export function serializeSceneEntityNode(e: EntityInstance, isClean = false) {
+  return {
+    '@_id': e.id,
+    '@_spriteFrame': e.spriteFrame,
+    ...(!isClean ? {
+      '@_editorEntityUID': e.editorEntityUID,
+      '@_editorEntityName': e.editorEntityName ?? e.entityName,
+      ...(e.editorParentEntity ? { '@_editorParentEntity': e.editorParentEntity } : {}),
+      ...(e.editorHierarchyOrder !== undefined ? { '@_editorHierarchyOrder': e.editorHierarchyOrder } : {}),
+    } : {}),
+    ...(e.flipX && { '@_flipX': '1' }),
+    ...(e.flipY && { '@_flipY': '1' }),
+    ...(e.hide && { '@_hide': '1' }),
+    EntityName: e.entityName,
+    Position: {
+      '@_x': e.position.x,
+      '@_y': e.position.y,
+      '@_z': e.position.z,
+      '@_angle': e.angle,
+      ...(!isClean && e.localPosition && e.editorParentEntity ? {
+        LocalPosition: {
+          '@_x': e.localPosition.x,
+          '@_y': e.localPosition.y,
+          '@_z': e.localPosition.z,
+          '@_angle': e.localPosition.angle,
+        }
+      } : {})
+    },
+    Entity: serializeNestedEntity(e, isClean),
+  };
+}
+
 export interface SerializeSceneOptions {
   clean?: boolean;
 }
@@ -210,35 +243,7 @@ export function serializeScene(scene: SceneData, options?: SerializeSceneOptions
         },
       },
       EntitiesInScene: {
-        Entity: entities.map(e => ({
-          '@_id': e.id,
-          '@_spriteFrame': e.spriteFrame,
-          ...(!isClean ? {
-            '@_editorEntityUID': e.editorEntityUID,
-            '@_editorEntityName': e.editorEntityName ?? e.entityName,
-            ...(e.editorParentEntity ? { '@_editorParentEntity': e.editorParentEntity } : {}),
-            ...(e.editorHierarchyOrder !== undefined ? { '@_editorHierarchyOrder': e.editorHierarchyOrder } : {}),
-          } : {}),
-          ...(e.flipX && { '@_flipX': '1' }),
-          ...(e.flipY && { '@_flipY': '1' }),
-          ...(e.hide && { '@_hide': '1' }),
-          EntityName: e.entityName,
-          Position: {
-            '@_x': e.position.x,
-            '@_y': e.position.y,
-            '@_z': e.position.z,
-            '@_angle': e.angle,
-            ...(!isClean && e.localPosition && e.editorParentEntity ? {
-              LocalPosition: {
-                '@_x': e.localPosition.x,
-                '@_y': e.localPosition.y,
-                '@_z': e.localPosition.z,
-                '@_angle': e.localPosition.angle,
-              }
-            } : {})
-          },
-          Entity: serializeNestedEntity(e, isClean),
-        })),
+        Entity: entities.map(e => serializeSceneEntityNode(e, isClean)),
       },
     },
   };

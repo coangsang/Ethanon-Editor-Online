@@ -874,16 +874,6 @@ export function useViewportInteractions({
         store.duplicateSelected();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C")) {
-        e.preventDefault();
-        store.copySelected();
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V")) {
-        e.preventDefault();
-        store.pasteClipboard();
-        return;
-      }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 

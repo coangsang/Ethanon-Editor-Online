@@ -47,4 +47,8 @@ every character display setting is editor-only and is not saved to the scene.
 
 ### Changed
 
+- Copy and paste use the system clipboard: selected entities and their children are
+  copied as XML text and can be pasted into another scene, tab, or window. Entity XML
+  copied from an `.esc` file can be pasted too. Pasted entities are centered at the
+  pointer, or in the visible viewport when the pointer is outside it.
 - Inspector sprite cut fields are labelled Col (x) and Row (y).
