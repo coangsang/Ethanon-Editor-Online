@@ -13,10 +13,12 @@ import {
   ScanSearch,
   ScanLine,
   Sparkles,
+  SquareDashedMousePointer,
   X,
 } from 'lucide-react';
 import { useSceneStore } from '../../store/sceneStore';
 import { ALLOWED_SNAP_SIZES } from '../../canvas/viewportMath';
+import type { MarqueeSelectMode } from '../../canvas/viewportTypes';
 import { ToolbarButton } from './ToolbarButton';
 import { resetPerformanceProfiler } from '../../utils/performanceProfiler';
 
@@ -88,6 +90,8 @@ export function ToolbarSettingsPopover() {
   const toggleCleanSceneFile = useSceneStore((s) => s.toggleCleanSceneFile);
   const clampZoomToScene = useSceneStore((s) => s.clampZoomToScene);
   const toggleClampZoomToScene = useSceneStore((s) => s.toggleClampZoomToScene);
+  const marqueeSelectMode = useSceneStore((s) => s.marqueeSelectMode);
+  const setMarqueeSelectMode = useSceneStore((s) => s.setMarqueeSelectMode);
 
   // Close when clicking outside
   useEffect(() => {
@@ -140,7 +144,7 @@ export function ToolbarSettingsPopover() {
       </ToolbarButton>
 
       {isOpen && (
-        <div className="toolbar-settings-popover absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-64 rounded-lg bg-gray-900 border border-gray-700/80 shadow-2xl z-50 p-2 text-gray-200 divide-y divide-gray-800 font-sans">
+        <div className="toolbar-settings-popover absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-64 max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain rounded-lg bg-gray-900 border border-gray-700/80 shadow-2xl z-50 p-2 text-gray-200 divide-y divide-gray-800 font-sans">
           {/* Section 1: Display & Viewport */}
           <div className="pb-1.5">
             <div className="toolbar-settings-heading px-2 py-1 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase">
@@ -217,6 +221,40 @@ export function ToolbarSettingsPopover() {
               checked={updateParticlesWhileMoving}
               onChange={toggleUpdateParticlesWhileMoving}
             />
+          </div>
+
+          {/* Section: Selection */}
+          <div className="pt-1.5 pb-1">
+            <div className="toolbar-settings-heading px-2 py-1 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase">
+              Selection
+            </div>
+            <div className="toolbar-settings-item flex items-center justify-between py-1.5 px-2 rounded hover:bg-gray-800/80 transition-colors">
+              <div className="flex flex-col pr-2">
+                <label
+                  htmlFor="toolbar-marquee-select-mode"
+                  className="text-xs font-medium text-gray-200 flex items-center gap-2"
+                >
+                  <span className="flex items-center justify-center shrink-0">
+                    <SquareDashedMousePointer size={14} className="text-indigo-400/80" />
+                  </span>
+                  Marquee Selection
+                </label>
+                <span className="text-[10px] text-gray-400 leading-tight mt-0.5">
+                  {marqueeSelectMode === 'contain'
+                    ? 'Select entities fully inside the box'
+                    : 'Select entities the box touches'}
+                </span>
+              </div>
+              <select
+                id="toolbar-marquee-select-mode"
+                value={marqueeSelectMode}
+                onChange={(e) => setMarqueeSelectMode(e.target.value as MarqueeSelectMode)}
+                className="toolbar-settings-select bg-gray-800 text-indigo-300 text-xs rounded px-2 py-0.5 border border-gray-700 hover:border-gray-600 focus:outline-none focus:border-indigo-500 cursor-pointer"
+              >
+                <option value="intersect">Touch</option>
+                <option value="contain">Fully inside</option>
+              </select>
+            </div>
           </div>
 
           {/* Section 2: Performance & Stats */}
