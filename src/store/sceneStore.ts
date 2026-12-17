@@ -44,8 +44,9 @@ import { generatePrefabThumbnail } from '../utils/generatePrefabThumbnail';
 import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
-import { DEFAULT_VIEWPORT_ZOOM, computeDragDelta } from '../canvas/viewportMath';
-import { MARQUEE_SELECT_MODES, type MarqueeSelectMode } from '../canvas/viewportTypes';
+import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
+import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
+import { clonePastedEntitiesAt } from '../utils/pastePlacement';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
 import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
 
@@ -88,6 +89,16 @@ const RECENT_PROJECTS_KEY = 'ethanon_editor_recent_projects';
 const CLEAN_SCENE_FILE_KEY = 'ethanon_clean_scene_file';
 const CLAMP_ZOOM_TO_SCENE_KEY = 'ethanon_clamp_zoom_to_scene';
 const MARQUEE_SELECT_MODE_KEY = 'ethanon_marquee_select_mode';
+const PASTE_MODE_KEY = 'ethanon_paste_mode';
+
+function getPasteModeFromStorage(): PasteMode {
+  try {
+    const val = localStorage.getItem(PASTE_MODE_KEY);
+    return PASTE_MODES.find((mode) => mode === val) ?? 'immediate';
+  } catch {
+    return 'immediate';
+  }
+}
 
 function getMarqueeSelectModeFromStorage(): MarqueeSelectMode {
   try {
@@ -170,6 +181,8 @@ interface SceneStore {
   tool: 'select' | 'grab' | 'move' | 'rotate';
   placingTemplate: string | null;
   placingPrefab: { name: string; entities: EntityInstance[] } | null;
+  /** Pasted entities held under the cursor in 'place' paste mode; one click places them and ends placing. */
+  placingClipboard: EntityInstance[] | null;
   axisConstraint: 'free' | 'x' | 'y';
   showGrid: boolean;
   showCursorCoordinates: boolean;
@@ -189,6 +202,8 @@ interface SceneStore {
   fitSceneRequest: { nonce: number } | null;
   toggleClampZoomToScene: () => void;
   marqueeSelectMode: MarqueeSelectMode;
+  pasteMode: PasteMode;
+  setPasteMode: (mode: PasteMode) => void;
   setMarqueeSelectMode: (mode: MarqueeSelectMode) => void;
   fitViewToScene: () => void;
   parallaxOriginNormalized: { x: number; y: number };
@@ -244,6 +259,8 @@ interface SceneStore {
   setPlacingTemplate: (name: string | null) => void;
   setPlacingPrefab: (prefab: { name: string; entities: EntityInstance[] } | null) => void;
   instantiatePlacingPrefab: (x: number, y: number) => void;
+  setPlacingClipboard: (entities: EntityInstance[] | null) => void;
+  instantiatePlacingClipboard: (x: number, y: number) => void;
   toggleGrid: () => void;
   toggleCursorCoordinates: () => void;
   setGridSize: (size: number) => void;
@@ -319,6 +336,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   tool: 'select',
   placingTemplate: null,
   placingPrefab: null,
+  placingClipboard: null,
   axisConstraint: 'free',
   showGrid: true,
   showCursorCoordinates: true,
@@ -364,6 +382,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   cleanSceneFile: getCleanSceneFileFromStorage(),
   clampZoomToScene: getClampZoomToSceneFromStorage(),
   marqueeSelectMode: getMarqueeSelectModeFromStorage(),
+  pasteMode: getPasteModeFromStorage(),
   fitSceneRequest: null,
   parallaxOriginNormalized: { x: 0.5, y: 0.5 },
   parallaxPreviewActive: false,
@@ -513,6 +532,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         pingSpriteRequest: null,
         placingTemplate: null,
         placingPrefab: null,
+        placingClipboard: null,
         tool: 'select',
         parallaxPreviewActive: false,
         parallaxOriginNormalized: { x: 0.5, y: 0.5 },
@@ -613,6 +633,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         projectStatus: 'ready',
         projectError: null,
         placingTemplate: null,
+        placingClipboard: null,
         tool: 'select',
         history: [{ entities: JSON.parse(JSON.stringify(scene.entities)) }],
         historyIndex: 0,
@@ -1079,26 +1100,17 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     const pastedEntities = parseClipboardEntities(xml);
     if (!pastedEntities) return false;
 
-    const pastedUids = new Set(pastedEntities.map(e => e.editorEntityUID));
-    const roots = pastedEntities.filter(e => !e.editorParentEntity || !pastedUids.has(e.editorParentEntity));
-    if (roots.length === 0) return false;
-
     get().flushInspectorEdits();
-    const { scene, history, historyIndex, snapToGrid, gridSize } = get();
-    // Same center as the move gizmo, and same rounding and snapping as dragging the selection.
-    const center = {
-      x: roots.reduce((sum, e) => sum + e.position.x, 0) / roots.length,
-      y: roots.reduce((sum, e) => sum + e.position.y, 0) / roots.length,
-    };
-    const positionOffset = computeDragDelta(
-      roots[0].position,
-      { x: target.x - center.x, y: target.y - center.y },
-      'free',
-      snapToGrid,
-      gridSize,
-    );
-    const { combinedEntities, newRootUids } = cloneEntityTree(pastedEntities, scene.entities, { positionOffset });
+    const { scene, history, historyIndex, snapToGrid, gridSize, pasteMode } = get();
+    const placed = clonePastedEntitiesAt(pastedEntities, target, scene.entities, snapToGrid, gridSize);
+    if (!placed) return false;
 
+    if (pasteMode === 'place') {
+      get().setPlacingClipboard(pastedEntities);
+      return true;
+    }
+
+    const { combinedEntities, newRootUids } = placed;
     const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
     set({
       scene: { ...scene, entities: combinedEntities },
@@ -1309,10 +1321,29 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     set({ templates, templateImageUrls: imageUrls, templateAtlases: atlases, projectSprites });
   },
 
-  setTool: (tool) => set({ tool, axisConstraint: 'free', placingTemplate: null, placingPrefab: null }),
+  setTool: (tool) => set({ tool, axisConstraint: 'free', placingTemplate: null, placingPrefab: null, placingClipboard: null }),
   setAxisConstraint: (c) => set({ axisConstraint: c }),
-  setPlacingTemplate: (name) => set({ placingTemplate: name, placingPrefab: null }),
-  setPlacingPrefab: (prefab) => set({ placingPrefab: prefab, placingTemplate: null, tool: 'select' }),
+  setPlacingTemplate: (name) => set({ placingTemplate: name, placingPrefab: null, placingClipboard: null }),
+  setPlacingPrefab: (prefab) => set({ placingPrefab: prefab, placingTemplate: null, placingClipboard: null, tool: 'select' }),
+  setPlacingClipboard: (entities) => set(entities
+    ? { placingClipboard: entities, placingTemplate: null, placingPrefab: null, tool: 'select' }
+    : { placingClipboard: null }),
+  /** Places the held paste once, centered at (x, y), then ends placing. */
+  instantiatePlacingClipboard: (x, y) => {
+    get().flushInspectorEdits();
+    const { scene, placingClipboard, history, historyIndex, snapToGrid, gridSize } = get();
+    if (!placingClipboard) return;
+    const placed = clonePastedEntitiesAt(placingClipboard, { x, y }, scene.entities, snapToGrid, gridSize);
+    if (!placed) return;
+
+    const hist = pushHistorySnapshot(history, historyIndex, placed.combinedEntities);
+    set({
+      scene: { ...scene, entities: placed.combinedEntities },
+      selectedUIDs: placed.newRootUids,
+      placingClipboard: null,
+      ...hist,
+    });
+  },
   instantiatePlacingPrefab: (x, y) => {
     get().flushInspectorEdits();
     const { scene, placingPrefab, history, historyIndex, snapToGrid, gridSize } = get();
@@ -1371,6 +1402,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       // ignore
     }
     set({ marqueeSelectMode: mode });
+  },
+  setPasteMode: (mode) => {
+    try {
+      localStorage.setItem(PASTE_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+    set({ pasteMode: mode });
   },
   fitViewToScene: () => {
     set(state => ({

@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { useViewportInteractions } from '../useViewportInteractions';
 import { useSceneStore } from '../../store/sceneStore';
+import { parseClipboardEntities } from '../../io/clipboardEntities';
 import type { ViewportRefs } from '../viewportTypes';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }));
@@ -153,6 +154,7 @@ describe('useViewportInteractions viewport selection', () => {
       marqueeSelectMode: 'intersect',
       placingTemplate: null,
       placingPrefab: null,
+      placingClipboard: null,
       parallaxPreviewActive: false,
     });
 
@@ -643,6 +645,55 @@ describe('useViewportInteractions viewport selection', () => {
 
       expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
       expect(updateWorldTransform).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('H. Clipboard placement', () => {
+    const ENTITY_XML =
+      '<Entity id="1" editorEntityUID="a"><EntityName>a.ent</EntityName><Position x="1" y="2" z="0" angle="0" /><Entity><FileName>a.ent</FileName></Entity></Entity>';
+
+    beforeEach(() => {
+      useSceneStore.getState().loadScene('<Ethanon><EntitiesInScene></EntitiesInScene></Ethanon>');
+      useSceneStore.setState({
+        tool: 'select',
+        selectedUIDs: [],
+        camera: { x: 0, y: 0, zoom: 1 },
+        marqueeSelectMode: 'intersect',
+        placingTemplate: null,
+        placingPrefab: null,
+        placingClipboard: null,
+        parallaxPreviewActive: false,
+        snapToGrid: false,
+      });
+      useSceneStore.getState().setPlacingClipboard(parseClipboardEntities(ENTITY_XML)!);
+    });
+
+    it('H1: left click places clipboard entities at cursor once and ends placing', () => {
+      setupHook();
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 300, clientY: 120, bubbles: true }));
+
+      const state = useSceneStore.getState();
+      expect(state.scene.entities).toHaveLength(1);
+      expect(state.scene.entities[0].position).toEqual({ x: 300, y: 120, z: 0 });
+      expect(state.placingClipboard).toBeNull();
+    });
+
+    it('H2: right click cancels placingClipboard and prevents default', () => {
+      setupHook();
+      const ev = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(ev);
+
+      expect(useSceneStore.getState().placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
+    });
+
+    it('H3: Escape key cancels placingClipboard and prevents default when no selection gesture is active', () => {
+      setupHook();
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(ev);
+
+      expect(useSceneStore.getState().placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
     });
   });
 });

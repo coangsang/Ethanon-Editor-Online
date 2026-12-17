@@ -60,6 +60,10 @@ editor-only and are not saved to the scene.
   - Selection > Marquee Selection: Touch (default) selects every entity the box
     overlaps; Fully inside selects only entities enclosed by the box. Applies to
     replace, add, and subtract marquees and is remembered in the browser.
+  - Clipboard > Paste Mode: At pointer (default) adds pasted entities at once;
+    Place with cursor shows them as a preview under the cursor; one left click places
+    them and ends the preview, and right-click or `Escape` cancels it. Remembered in
+    the browser.
 
 ### Changed
 

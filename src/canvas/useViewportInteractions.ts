@@ -439,7 +439,7 @@ export function useViewportInteractions({
 
     const onMouseMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
-      const { camera, placingTemplate, placingPrefab } =
+      const { camera, placingTemplate, placingPrefab, placingClipboard } =
         useSceneStore.getState();
       const world = screenToWorld(
         e.clientX - rect.left,
@@ -453,7 +453,7 @@ export function useViewportInteractions({
         e.clientY <= rect.bottom;
       refs.placePreviewMouseRef.current = { x: world.x, y: world.y, isOver };
 
-      if (placingTemplate || placingPrefab) {
+      if (placingTemplate || placingPrefab || placingClipboard) {
         refs.updatePlacePreviewRef.current(world.x, world.y, isOver);
       }
 
@@ -662,10 +662,11 @@ export function useViewportInteractions({
       // modifier here, so keep the browser menu from opening over the canvas.
       if (e.ctrlKey && e.button === 0) e.preventDefault();
       const store = useSceneStore.getState();
-      if (store.placingTemplate || store.placingPrefab) {
+      if (store.placingTemplate || store.placingPrefab || store.placingClipboard) {
         e.preventDefault();
         store.setPlacingTemplate(null);
         store.setPlacingPrefab(null);
+        store.setPlacingClipboard(null);
       }
     };
 
@@ -807,9 +808,22 @@ export function useViewportInteractions({
       const {
         placingTemplate,
         placingPrefab,
+        placingClipboard,
         camera,
         instantiatePlacingPrefab,
+        instantiatePlacingClipboard,
       } = useSceneStore.getState();
+
+      if (placingClipboard) {
+        const rect = canvas.getBoundingClientRect();
+        const world = screenToWorld(
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          camera,
+        );
+        instantiatePlacingClipboard(world.x, world.y);
+        return;
+      }
 
       if (placingPrefab) {
         const rect = canvas.getBoundingClientRect();
@@ -843,8 +857,15 @@ export function useViewportInteractions({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && cancelSelectionGesture(refs)) {
+      if (e.key !== "Escape") return;
+      if (cancelSelectionGesture(refs)) {
         e.preventDefault();
+        return;
+      }
+      const store = useSceneStore.getState();
+      if (store.placingClipboard) {
+        e.preventDefault();
+        store.setPlacingClipboard(null);
       }
     };
 

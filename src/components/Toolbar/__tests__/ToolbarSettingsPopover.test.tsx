@@ -19,12 +19,14 @@ describe('ToolbarSettingsPopover', () => {
       showPlacementProfiler: false,
       cleanSceneFile: false,
       marqueeSelectMode: 'intersect',
+      pasteMode: 'immediate',
     });
   });
 
   afterEach(() => {
     cleanup();
     localStorage.removeItem('ethanon_marquee_select_mode');
+    localStorage.removeItem('ethanon_paste_mode');
   });
 
   it('renders Settings button and toggles the popover', () => {
@@ -105,6 +107,20 @@ describe('ToolbarSettingsPopover', () => {
     expect(useSceneStore.getState().marqueeSelectMode).toBe('contain');
     expect(localStorage.getItem('ethanon_marquee_select_mode')).toBe('contain');
     expect(screen.getByText('Select entities fully inside the box')).toBeDefined();
+  });
+
+  it('switches the paste mode and persists it', () => {
+    render(<ToolbarSettingsPopover />);
+
+    fireEvent.click(screen.getByRole('button', { name: /settings/i }));
+    const select = screen.getByLabelText('Paste Mode') as HTMLSelectElement;
+    expect(select.value).toBe('immediate');
+    expect(screen.getByText('Paste at the pointer right away')).toBeDefined();
+
+    fireEvent.change(select, { target: { value: 'place' } });
+    expect(useSceneStore.getState().pasteMode).toBe('place');
+    expect(localStorage.getItem('ethanon_paste_mode')).toBe('place');
+    expect(screen.getByText('Click to place; right-click or Esc cancels')).toBeDefined();
   });
 
   it('makes the popover scrollable within the window height', () => {

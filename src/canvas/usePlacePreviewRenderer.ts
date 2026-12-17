@@ -5,6 +5,7 @@ import type { EntityInstance, EntityTemplate } from '../types';
 import { useSceneStore } from '../store/sceneStore';
 import { resolveEntityTemplate, resolveExternalTemplate } from '../utils/entityTemplate';
 import { instantiatePrefab } from '../utils/prefabUtils';
+import { clonePastedEntitiesAt } from '../utils/pastePlacement';
 import { applyEntityTransformToMesh, computeParallaxContext, createEntityMesh, snapVal } from './viewportMath';
 import { computeAmbientColor, rgbToTint } from './ambientLighting';
 import type { RenderFrame, ViewportRefs } from './viewportTypes';
@@ -37,6 +38,7 @@ export function usePlacePreviewRenderer({
   ambient,
 }: UsePlacePreviewRendererParams) {
   const placingPrefab = useSceneStore(s => s.placingPrefab);
+  const placingClipboard = useSceneStore(s => s.placingClipboard);
   const extraMeshesRef = useRef<PIXI.Mesh[]>([]);
 
   const clearExtraMeshes = useCallback(() => {
@@ -58,7 +60,7 @@ export function usePlacePreviewRenderer({
     const world = refs.worldRef.current;
     if (!world) return;
 
-    if (!placingTemplate && !placingPrefab) {
+    if (!placingTemplate && !placingPrefab && !placingClipboard) {
       if (refs.placePreviewMeshRef.current) refs.placePreviewMeshRef.current.visible = false;
       if (refs.placePreviewGraphicsRef.current) refs.placePreviewGraphicsRef.current.visible = false;
       clearExtraMeshes();
@@ -87,9 +89,8 @@ export function usePlacePreviewRenderer({
 
     let entitiesToPreview: Array<{ entity: EntityInstance; template: EntityTemplate }> = [];
 
-    if (placingPrefab) {
-      const instantiated = instantiatePrefab(placingPrefab.entities, { x: posX, y: posY }, []);
-      entitiesToPreview = instantiated.map(ent => {
+    const mapEntitiesToPreview = (entities: EntityInstance[]) =>
+      entities.map(ent => {
         let tmpl = resolveEntityTemplate(ent, templates);
         if (!tmpl) {
           tmpl = {
@@ -104,6 +105,13 @@ export function usePlacePreviewRenderer({
         }
         return { entity: ent, template: tmpl };
       });
+
+    if (placingClipboard) {
+      const placed = clonePastedEntitiesAt(placingClipboard, { x: mouseState.x, y: mouseState.y }, [], snapToGrid, gridSize);
+      entitiesToPreview = mapEntitiesToPreview(placed?.newClonedEntities ?? []);
+    } else if (placingPrefab) {
+      const instantiated = instantiatePrefab(placingPrefab.entities, { x: posX, y: posY }, []);
+      entitiesToPreview = mapEntitiesToPreview(instantiated);
     } else if (placingTemplate) {
       let tmpl = resolveExternalTemplate(placingTemplate, templates);
       if (!tmpl) {
@@ -249,6 +257,7 @@ export function usePlacePreviewRenderer({
     camera,
     placingTemplate,
     placingPrefab,
+    placingClipboard,
     templates,
     snapToGrid,
     getRenderFrame,
@@ -271,6 +280,7 @@ export function usePlacePreviewRenderer({
     updatePlacePreview,
     textureRevision,
     placingPrefab,
+    placingClipboard,
     parallaxIntensity,
     parallaxOriginNormalized,
     parallaxPreviewActive,

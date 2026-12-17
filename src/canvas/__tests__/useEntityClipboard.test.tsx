@@ -51,12 +51,13 @@ describe('useEntityClipboard', () => {
   beforeEach(() => {
     useSceneStore.getState().loadScene(`<Ethanon><EntitiesInScene>${ENTITY_XML}</EntitiesInScene></Ethanon>`);
     useSceneStore.getState().selectEntity('a');
-    useSceneStore.setState({ camera: CAMERA });
+    useSceneStore.setState({ camera: CAMERA, pasteMode: 'immediate', placingClipboard: null });
     render(<StrictMode><Harness /></StrictMode>);
     document.querySelector('canvas')!.parentElement!.getBoundingClientRect = () => VIEWPORT_RECT;
   });
 
   afterEach(() => {
+    useSceneStore.setState({ pasteMode: 'immediate', placingClipboard: null });
     window.getSelection()?.removeAllRanges();
     cleanup();
   });
@@ -135,5 +136,13 @@ describe('useEntityClipboard', () => {
     cleanup();
     expect(fireClipboard('paste', document.body, ENTITY_XML).prevented).toBe(false);
     expect(entityCount()).toBe(1);
+  });
+
+  it('queues placingClipboard without adding entities when pasteMode is place', () => {
+    useSceneStore.setState({ pasteMode: 'place' });
+    const res = fireClipboard('paste', document.body, ENTITY_XML);
+    expect(res.prevented).toBe(true);
+    expect(entityCount()).toBe(1);
+    expect(useSceneStore.getState().placingClipboard).toHaveLength(1);
   });
 });

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from 'react';
 import {
   BarChart3,
   Broom,
+  ClipboardPaste,
   Cpu,
   Gauge,
   Grid3X3,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useSceneStore } from '../../store/sceneStore';
 import { ALLOWED_SNAP_SIZES } from '../../canvas/viewportMath';
-import type { MarqueeSelectMode } from '../../canvas/viewportTypes';
+import type { MarqueeSelectMode, PasteMode } from '../../canvas/viewportTypes';
 import { ToolbarButton } from './ToolbarButton';
 import { resetPerformanceProfiler } from '../../utils/performanceProfiler';
 
@@ -92,6 +93,8 @@ export function ToolbarSettingsPopover() {
   const toggleClampZoomToScene = useSceneStore((s) => s.toggleClampZoomToScene);
   const marqueeSelectMode = useSceneStore((s) => s.marqueeSelectMode);
   const setMarqueeSelectMode = useSceneStore((s) => s.setMarqueeSelectMode);
+  const pasteMode = useSceneStore((s) => s.pasteMode);
+  const setPasteMode = useSceneStore((s) => s.setPasteMode);
 
   // Close when clicking outside
   useEffect(() => {
@@ -253,6 +256,40 @@ export function ToolbarSettingsPopover() {
               >
                 <option value="intersect">Touch</option>
                 <option value="contain">Fully inside</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Section: Clipboard */}
+          <div className="pt-1.5 pb-1">
+            <div className="toolbar-settings-heading px-2 py-1 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase">
+              Clipboard
+            </div>
+            <div className="toolbar-settings-item flex items-center justify-between py-1.5 px-2 rounded hover:bg-gray-800/80 transition-colors">
+              <div className="flex flex-col pr-2">
+                <label
+                  htmlFor="toolbar-paste-mode"
+                  className="text-xs font-medium text-gray-200 flex items-center gap-2"
+                >
+                  <span className="flex items-center justify-center shrink-0">
+                    <ClipboardPaste size={14} className="text-indigo-400/80" />
+                  </span>
+                  Paste Mode
+                </label>
+                <span className="text-[10px] text-gray-400 leading-tight mt-0.5">
+                  {pasteMode === 'place'
+                    ? 'Click to place; right-click or Esc cancels'
+                    : 'Paste at the pointer right away'}
+                </span>
+              </div>
+              <select
+                id="toolbar-paste-mode"
+                value={pasteMode}
+                onChange={(e) => setPasteMode(e.target.value as PasteMode)}
+                className="toolbar-settings-select bg-gray-800 text-indigo-300 text-xs rounded px-2 py-0.5 border border-gray-700 hover:border-gray-600 focus:outline-none focus:border-indigo-500 cursor-pointer"
+              >
+                <option value="immediate">At pointer</option>
+                <option value="place">Place with cursor</option>
               </select>
             </div>
           </div>
