@@ -1062,9 +1062,11 @@ export function useViewportInteractions({
         store.deleteSelected();
         return;
       }
+      // Shift, not the key's case, decides redo: Caps Lock also reports "Z".
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
-        store.undo();
+        if (e.shiftKey) store.redo();
+        else store.undo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) {

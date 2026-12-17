@@ -77,6 +77,7 @@ editor-only and are not saved to the scene.
 
 ### Fixed
 
+- `Ctrl`/`Cmd`+`Shift`+`Z` redoes, like `Ctrl`/`Cmd`+`Y`; it used to undo.
 - Releasing the mouse outside the viewport no longer swallows the next click.
 - Collision data parsing no longer hangs on an unterminated quoted value that
   contains many backslashes (exponential regex backtracking). Valid values parse
