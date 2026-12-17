@@ -46,7 +46,7 @@ import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
 import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
 import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
-import { clonePastedEntitiesAt } from '../utils/pastePlacement';
+import { clonePastedEntitiesAt, getPastedRoots } from '../utils/pastePlacement';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
 import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
 
@@ -241,6 +241,8 @@ interface SceneStore {
    * Returns false, leaving the scene untouched, when the XML holds none.
    */
   pasteEntitiesFromXml: (xml: string, target: { x: number; y: number }) => boolean;
+  /** Pastes at the coordinates in the XML, without snapping, whatever the paste mode. */
+  pasteEntitiesInPlace: (xml: string) => boolean;
   setParentEntities: (childUids: string[], parentUid: string | null) => void;
   selectEntity: (uid: string | null) => void;
   setSelection: (uids: string[]) => void;
@@ -1111,6 +1113,22 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     }
 
     const { combinedEntities, newRootUids } = placed;
+    const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
+    set({
+      scene: { ...scene, entities: combinedEntities },
+      selectedUIDs: newRootUids,
+      ...hist,
+    });
+    return true;
+  },
+
+  pasteEntitiesInPlace: (xml) => {
+    const pastedEntities = parseClipboardEntities(xml);
+    if (!pastedEntities || getPastedRoots(pastedEntities).length === 0) return false;
+
+    get().flushInspectorEdits();
+    const { scene, history, historyIndex } = get();
+    const { combinedEntities, newRootUids } = cloneEntityTree(pastedEntities, scene.entities);
     const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
     set({
       scene: { ...scene, entities: combinedEntities },

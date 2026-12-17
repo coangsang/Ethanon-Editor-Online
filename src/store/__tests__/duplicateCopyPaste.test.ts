@@ -73,6 +73,31 @@ describe('Entity Duplicate, Copy, and Paste', () => {
     expect(duplicatedParent?.position.y).toBe(200 + 16);
   });
 
+  it('pastes in place at the copied coordinates, without snapping, whatever the paste mode', () => {
+    useSceneStore.setState({ snapToGrid: true, gridSize: 16, pasteMode: 'place', placingClipboard: null });
+    const store = useSceneStore.getState();
+    store.selectEntity('parent-uid');
+    const xml = store.copySelectedAsXml()!;
+    const historyIndex = useSceneStore.getState().historyIndex;
+
+    expect(store.pasteEntitiesInPlace(xml)).toBe(true);
+
+    const state = useSceneStore.getState();
+    expect(state.scene.entities).toHaveLength(4);
+    const pastedParent = state.scene.entities.find(e => e.id === 3)!;
+    const pastedChild = state.scene.entities.find(e => e.id === 4)!;
+    expect(pastedParent.position).toEqual({ x: 100, y: 200, z: 0 });
+    expect(pastedChild.position).toEqual({ x: 150, y: 250, z: 0 });
+    expect(pastedChild.editorParentEntity).toBe(pastedParent.editorEntityUID);
+    expect(state.selectedUIDs).toEqual([pastedParent.editorEntityUID]);
+    expect(state.historyIndex).toBe(historyIndex + 1);
+    expect(state.placingClipboard).toBeNull();
+
+    expect(store.pasteEntitiesInPlace('not xml')).toBe(false);
+    expect(useSceneStore.getState().scene.entities).toHaveLength(4);
+    useSceneStore.setState({ snapToGrid: false, pasteMode: 'immediate' });
+  });
+
   it('copies and pastes entities into the scene', () => {
     const store = useSceneStore.getState();
     store.selectEntity('parent-uid');

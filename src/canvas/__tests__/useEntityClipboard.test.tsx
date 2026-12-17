@@ -166,6 +166,64 @@ describe('useEntityClipboard', () => {
     expect(entityCount()).toBe(1);
   });
 
+  describe('Ctrl/Cmd+Shift+V pastes in place', () => {
+    const ORIGINAL = { x: 1, y: 2, z: 0 };
+    const keyDown = (init: KeyboardEventInit, target: Element = document.body) =>
+      act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); });
+
+    it.each([
+      ['Ctrl+Shift+V', { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true }],
+      ['Cmd+Shift+V', { key: 'v', code: 'KeyV', metaKey: true, shiftKey: true }],
+      ['a non-Latin layout', { key: 'М', code: 'KeyV', ctrlKey: true, shiftKey: true }],
+    ])('%s pastes at the copied coordinates, ignoring the pointer', (_name, init) => {
+      fireEvent.mouseMove(document.querySelector('canvas')!, { clientX: 150, clientY: 90 });
+      keyDown(init);
+      expect(fireClipboard('paste', document.body, ENTITY_XML).prevented).toBe(true);
+      expect(entityCount()).toBe(2);
+      expect(lastPosition()).toEqual(ORIGINAL);
+    });
+
+    it('pastes at once even in Place with cursor mode', () => {
+      useSceneStore.setState({ pasteMode: 'place' });
+      keyDown({ key: 'V', ctrlKey: true, shiftKey: true });
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(entityCount()).toBe(2);
+      expect(lastPosition()).toEqual(ORIGINAL);
+      expect(useSceneStore.getState().placingClipboard).toBeNull();
+    });
+
+    it('applies only to the paste right after the shortcut', () => {
+      keyDown({ key: 'V', ctrlKey: true, shiftKey: true });
+      fireClipboard('paste', document.body, ENTITY_XML);
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(lastPosition()).toEqual(VIEWPORT_CENTER);
+
+      keyDown({ key: 'V', ctrlKey: true, shiftKey: true });
+      keyDown({ key: 'v', ctrlKey: true });
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(lastPosition()).toEqual(VIEWPORT_CENTER);
+
+      keyDown({ key: 'V', ctrlKey: true, shiftKey: true });
+      act(() => { window.dispatchEvent(new Event('blur')); });
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(lastPosition()).toEqual(VIEWPORT_CENTER);
+    });
+
+    it('is not consumed by a text field and not reused afterwards', () => {
+      const input = document.querySelector('input')!;
+      keyDown({ key: 'V', ctrlKey: true, shiftKey: true }, input);
+      expect(fireClipboard('paste', input, ENTITY_XML).prevented).toBe(false);
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(lastPosition()).toEqual(VIEWPORT_CENTER);
+    });
+
+    it('does not treat Ctrl+Alt+Shift+V as paste in place', () => {
+      keyDown({ key: 'V', ctrlKey: true, altKey: true, shiftKey: true });
+      fireClipboard('paste', document.body, ENTITY_XML);
+      expect(lastPosition()).toEqual(VIEWPORT_CENTER);
+    });
+  });
+
   it('queues placingClipboard without adding entities when pasteMode is place', () => {
     useSceneStore.setState({ pasteMode: 'place' });
     const res = fireClipboard('paste', document.body, ENTITY_XML);

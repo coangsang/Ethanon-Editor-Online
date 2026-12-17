@@ -21,11 +21,21 @@ function hasTextSelection(): boolean {
  * Copies, cuts, and pastes scene entities as XML text through the system clipboard.
  * Cut is a copy followed by deleting the selection, as one undo step.
  * Pastes land at the pointer, or at the center of the visible viewport when the pointer is elsewhere.
+ * Ctrl/Cmd+Shift+V pastes in place, at the coordinates in the XML.
  */
 export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     // Kept in client pixels: the camera can change without the pointer moving.
     let pointer: { x: number; y: number } | null = null;
+    // A paste event does not report modifiers, so the shortcut that caused it is read from the
+    // last keydown. Every keydown rewrites it, so a later Ctrl+V or menu paste is not in place.
+    let pasteInPlace = false;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      pasteInPlace = (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey
+        && (event.key.toLowerCase() === 'v' || event.code === 'KeyV');
+    };
+    const onBlur = () => { pasteInPlace = false; };
 
     const onMouseMove = (event: MouseEvent) => {
       // Checking the target, not the rect, excludes popovers and dialogs drawn over the canvas.
@@ -62,20 +72,29 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
     };
 
     const onPaste = (event: ClipboardEvent) => {
+      const inPlace = pasteInPlace;
+      pasteInPlace = false;
       const container = containerRef.current;
       if (!container || !event.clipboardData || isOwnedElsewhere(event)) return;
       const text = event.clipboardData.getData('text/plain');
-      if (useSceneStore.getState().pasteEntitiesFromXml(text, getPasteTarget(container))) {
-        event.preventDefault();
-      }
+      const store = useSceneStore.getState();
+      const pasted = inPlace
+        ? store.pasteEntitiesInPlace(text)
+        : store.pasteEntitiesFromXml(text, getPasteTarget(container));
+      if (pasted) event.preventDefault();
     };
 
+    // Capture phase: a handler that stops the keydown must not leave a stale value behind.
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('blur', onBlur);
     document.addEventListener('mousemove', onMouseMove);
     document.documentElement.addEventListener('mouseleave', onMouseLeave);
     document.addEventListener('copy', onCopy);
     document.addEventListener('cut', onCut);
     document.addEventListener('paste', onPaste);
     return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('mousemove', onMouseMove);
       document.documentElement.removeEventListener('mouseleave', onMouseLeave);
       document.removeEventListener('copy', onCopy);
