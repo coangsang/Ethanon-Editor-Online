@@ -10,7 +10,11 @@ const WRAPPER_TAG = 'Clipboard';
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' });
 
-/** Serializes the entities in `uids` with their world position, parent UID, and local position. */
+/**
+ * Serializes the entities in `uids` with their world position, parent UID, and local position,
+ * as loose `<Entity>` nodes with no root, so the text can be pasted straight into a scene file's
+ * `<EntitiesInScene>`.
+ */
 export function serializeClipboardEntities(
   sceneEntities: EntityInstance[],
   uids: ReadonlySet<string>,
@@ -20,12 +24,7 @@ export function serializeClipboardEntities(
   if (copied.length === 0) return null;
 
   const builder = new XMLBuilder(SCENE_XML_BUILDER_OPTIONS as any);
-  return builder.build({
-    Ethanon: {
-      '@_isPrefab': '1',
-      Entity: copied.map(e => serializeSceneEntityNode(e)),
-    },
-  });
+  return builder.build({ Entity: copied.map(e => serializeSceneEntityNode(e)) });
 }
 
 function isNode(value: unknown): value is Record<string, unknown> {

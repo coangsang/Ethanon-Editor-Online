@@ -54,9 +54,17 @@ describe('clipboard entity XML', () => {
     const xml = serializeClipboardEntities(scene.entities, new Set(['root', 'child', 'empty']))!;
     const reloaded = parseScene(serializeScene(scene)).entities;
 
-    expect(xml).toMatch(/^<Ethanon isPrefab="1">/);
+    expect(xml).toMatch(/^<Entity /);
+    expect(xml).not.toContain('<Ethanon');
     expect(reloaded).toHaveLength(3);
     expect(parseClipboardEntities(xml)).toEqual(reloaded);
+  });
+
+  it('writes entities that paste straight into a scene file', () => {
+    const scene = parseScene(RICH_SCENE);
+    const xml = serializeClipboardEntities(scene.entities, new Set(['root', 'child', 'empty']))!;
+    const pastedScene = `<Ethanon><EntitiesInScene>\n${xml}\n</EntitiesInScene></Ethanon>`;
+    expect(parseScene(pastedScene).entities).toEqual(parseScene(serializeScene(scene)).entities);
   });
 
   it('round-trips every entity of the reference game scene', () => {
