@@ -2812,7 +2812,7 @@
     ]
   },
   {
-    "id": "npm:@tanstack/react-virtual@3.14.31",
+    "id": "npm:@tanstack/react-virtual@3.14.33",
     "license": "MIT",
     "files": [
       {
@@ -2822,7 +2822,7 @@
     ]
   },
   {
-    "id": "npm:@tanstack/virtual-core@3.19.16",
+    "id": "npm:@tanstack/virtual-core@3.19.18",
     "license": "MIT",
     "files": [
       {
@@ -2962,7 +2962,7 @@
     ]
   },
   {
-    "id": "npm:lucide-react@1.84.0",
+    "id": "npm:lucide-react@1.89.0",
     "license": "ISC",
     "files": [
       {
@@ -3073,7 +3073,7 @@
   },
   {
     "id": "lock:pnpm-lock.yaml",
-    "license": "sha256:451ff5165afa7912a5a0839cf6458670392eb87eb1142a80973e4835f46f3709",
+    "license": "sha256:7d58c08742f0408652ed7516331322a7ff33e80dc941e880f65b26c2848f4e54",
     "files": []
   },
   {

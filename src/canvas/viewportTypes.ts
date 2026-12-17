@@ -5,6 +5,38 @@ import type { ParticleSystemRuntime } from './particleSystem';
 
 export type Bounds = { x: number; y: number; width: number; height: number };
 
+/**
+ * How a click or marquee combines with the current selection:
+ * replace (no modifier), add (Ctrl/Cmd/Shift) or subtract (Alt).
+ */
+export type SelectionMode = 'replace' | 'add' | 'subtract';
+
+/**
+ * Which entities a marquee picks: 'intersect' = any entity it touches,
+ * 'contain' = only entities whose bounds lie fully inside it.
+ */
+export type MarqueeSelectMode = 'intersect' | 'contain';
+
+export const MARQUEE_SELECT_MODES: readonly MarqueeSelectMode[] = ['intersect', 'contain'];
+
+/**
+ * A left-button press on an entity that is not yet resolved: releasing it
+ * within the drag threshold is a click, moving past it starts a marquee.
+ */
+export type PendingEntityPress = {
+  uid: string;
+  /** Canvas-relative screen position of the press. */
+  x: number;
+  y: number;
+  /** Selection mode from the modifiers held at press time. */
+  mode: SelectionMode;
+  /**
+   * Rotate tool: moving past the threshold continues the rotation prepared at
+   * press instead of starting a marquee; a release within it cancels the rotation.
+   */
+  rotates: boolean;
+};
+
 export type DrawSortKey = {
   depth: number;
   pieceOrder: number;
@@ -98,6 +130,10 @@ export type ViewportRefs = {
   isMarqueeRef: { current: boolean };
   marqueeStartRef: { current: { x: number; y: number } };
   marqueeJustCompletedRef: { current: boolean };
+  marqueeModeRef: { current: SelectionMode };
+  /** Entity the current marquee was started from (null for a background press). */
+  marqueeOriginUidRef: { current: string | null };
+  pendingEntityPressRef: { current: PendingEntityPress | null };
   isPanningRef: { current: boolean };
   lastPanPosRef: { current: { x: number; y: number } };
   updateSelectionOutlinesRef: { current: () => void };
