@@ -126,4 +126,18 @@ describe('pasteMode behavior', () => {
     expect(state.scene.entities.at(-1)!.position).toEqual({ x: 95, y: 40, z: 0 });
     expect(state.placingClipboard).toBeNull();
   });
+
+  it('ends held paste preview when pasteEntitiesInPlace is called', () => {
+    useSceneStore.getState().selectEntity('a');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 })).toBe(true);
+    expect(useSceneStore.getState().placingClipboard).not.toBeNull();
+
+    expect(useSceneStore.getState().pasteEntitiesInPlace(xml)).toBe(true);
+    const state = useSceneStore.getState();
+    expect(state.placingClipboard).toBeNull();
+    expect(state.scene.entities).toHaveLength(2);
+    const pasted = state.scene.entities.find(e => e.editorEntityUID === state.selectedUIDs[0])!;
+    expect(pasted.position).toEqual({ x: 1, y: 2, z: 0 });
+  });
 });

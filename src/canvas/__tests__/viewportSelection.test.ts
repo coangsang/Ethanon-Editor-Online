@@ -696,4 +696,104 @@ describe('useViewportInteractions viewport selection', () => {
       expect(ev.defaultPrevented).toBe(true);
     });
   });
+
+  describe('H. Placing', () => {
+    it('H1: background press does not marquee', () => {
+      const result = setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', selectedUIDs: ['a'] });
+      pressBackground(500, 500);
+      expect(refs.isMarqueeRef.current).toBe(false);
+      moveMouse(600, 600, 1);
+      releaseMouse(600, 600);
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+      result.current.onViewportClick();
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+    });
+
+    it('H2: entity press does not select', () => {
+      const result = setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', selectedUIDs: ['b'] });
+      pressEntity(result, 'a', 10, 10);
+      expect(refs.pendingEntityPressRef.current).toBeNull();
+      expect(refs.entityClickHandledRef.current).toBe(true);
+      releaseMouse(10, 10);
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['b']);
+    });
+
+    it('H3: gizmo press does not drag', () => {
+      const result = setupHook();
+      refs.appRef.current = { view: canvas } as any;
+
+      useSceneStore.setState({ selectedUIDs: ['a'] });
+      result.current.onStartGizmoDrag(
+        { button: 0, global: { x: 10, y: 10 }, stopPropagation: vi.fn() } as any,
+        'free'
+      );
+      // Control: without placing, the same press starts a drag.
+      expect(refs.isDraggingEntityRef.current).toBe(true);
+      releaseMouse(10, 10);
+      refs.isDraggingEntityRef.current = false;
+
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      result.current.onStartGizmoDrag(
+        { button: 0, global: { x: 10, y: 10 }, stopPropagation: vi.fn() } as any,
+        'free'
+      );
+      expect(refs.isDraggingEntityRef.current).toBe(false);
+    });
+
+    it('H4: full clipboard placement keeps the placed selection', () => {
+      const result = setupHook();
+      const entities = parseClipboardEntities(
+        '<Entity id="1" editorEntityUID="src"><EntityName>s.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>s.ent</FileName></Entity></Entity>'
+      )!;
+      useSceneStore.setState({ placingClipboard: entities, snapToGrid: false, selectedUIDs: ['a'] });
+      const before = useSceneStore.getState().scene.entities.length;
+
+      pressBackground(100, 50);
+      releaseMouse(100, 50);
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+      result.current.onViewportClick();
+
+      const state = useSceneStore.getState();
+      expect(state.placingClipboard).toBeNull();
+      expect(state.scene.entities).toHaveLength(before + 1);
+      expect(state.selectedUIDs).toHaveLength(1);
+      const placed = state.scene.entities.find(e => e.editorEntityUID === state.selectedUIDs[0])!;
+      expect(placed.entityName).toBe('s.ent');
+      expect(placed.position.x).toBe(100);
+      expect(placed.position.y).toBe(50);
+      expect(placed.editorEntityUID).not.toBe('src');
+    });
+
+    it('H5: Escape inside a text field or dialog keeps the held paste', () => {
+      setupHook();
+      const entities = parseClipboardEntities(
+        '<Entity id="1" editorEntityUID="src"><EntityName>s.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>s.ent</FileName></Entity></Entity>'
+      )!;
+      useSceneStore.setState({ placingClipboard: entities });
+
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      const button = document.createElement('button');
+      modal.appendChild(button);
+      document.body.appendChild(modal);
+
+      try {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingClipboard).not.toBeNull();
+
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingClipboard).not.toBeNull();
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(useSceneStore.getState().placingClipboard).toBeNull();
+      } finally {
+        input.remove();
+        modal.remove();
+      }
+    });
+  });
 });

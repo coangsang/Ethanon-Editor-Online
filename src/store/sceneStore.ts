@@ -1133,6 +1133,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     set({
       scene: { ...scene, entities: combinedEntities },
       selectedUIDs: newRootUids,
+      // A paste held under the cursor would otherwise place a second copy on the next click.
+      placingClipboard: null,
       ...hist,
     });
     return true;

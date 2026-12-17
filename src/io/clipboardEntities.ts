@@ -39,6 +39,8 @@ function findRawEntities(wrapper: unknown): unknown[] {
   let raw: unknown;
   if (keys[0] === 'Entity') {
     raw = wrapper.Entity;
+  } else if (keys[0] === 'EntitiesInScene' && isNode(wrapper.EntitiesInScene)) {
+    raw = wrapper.EntitiesInScene.Entity;
   } else if (keys[0] === 'Ethanon' && isNode(wrapper.Ethanon)) {
     const root = wrapper.Ethanon;
     raw = isNode(root.EntitiesInScene) ? root.EntitiesInScene.Entity : root.Entity;
@@ -58,7 +60,8 @@ function isPlaceableEntity(raw: unknown): raw is RawPrefabEntity {
 }
 
 /**
- * Reads `<Ethanon><Entity>`, `<Ethanon><EntitiesInScene><Entity>`, or loose `<Entity>` nodes.
+ * Reads `<Ethanon><Entity>`, `<Ethanon><EntitiesInScene><Entity>`, `<EntitiesInScene><Entity>`,
+ * or loose `<Entity>` nodes.
  * Returns null when the text is anything else, or when any entity lacks a name or position.
  * Parent UIDs missing from the text are kept so the caller can match them against the target scene.
  */

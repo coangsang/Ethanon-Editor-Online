@@ -117,4 +117,34 @@ describe('clipboard entity XML', () => {
   ])('ignores %s', (_label, text) => {
     expect(parseClipboardEntities(text)).toBeNull();
   });
+
+  describe('bare EntitiesInScene fragments', () => {
+    const E1 =
+      '<Entity id="1" editorEntityUID="u1"><EntityName>a.ent</EntityName><Position x="1" y="2" z="0" angle="0" /><Entity><FileName>a.ent</FileName></Entity></Entity>';
+    const E2 =
+      '<Entity id="2" editorEntityUID="u2"><EntityName>b.ent</EntityName><Position x="3" y="4" z="0" angle="0" /><Entity><FileName>b.ent</FileName></Entity></Entity>';
+
+    it('C1: accepts a bare EntitiesInScene fragment', () => {
+      const entities = parseClipboardEntities(`<EntitiesInScene>${E1}${E2}</EntitiesInScene>`)!;
+      expect(entities).toHaveLength(2);
+      expect(entities.map(e => e.entityName)).toEqual(['a.ent', 'b.ent']);
+      expect(entities[0].position).toEqual({ x: 1, y: 2, z: 0 });
+      expect(entities[1].position).toEqual({ x: 3, y: 4, z: 0 });
+    });
+
+    it('C2: accepts a bare EntitiesInScene fragment with XML declaration and whitespace', () => {
+      const entities = parseClipboardEntities(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<EntitiesInScene>\n  ${E1}\n  ${E2}\n</EntitiesInScene>`
+      )!;
+      expect(entities).toHaveLength(2);
+    });
+
+    it('C3: returns null for an empty EntitiesInScene fragment', () => {
+      expect(parseClipboardEntities('<EntitiesInScene></EntitiesInScene>')).toBeNull();
+    });
+
+    it('C4: returns null for an EntitiesInScene fragment with a trailing root', () => {
+      expect(parseClipboardEntities(`<EntitiesInScene>${E1}</EntitiesInScene><Other />`)).toBeNull();
+    });
+  });
 });

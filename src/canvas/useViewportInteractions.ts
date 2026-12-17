@@ -92,6 +92,16 @@ function cancelPreparedRotation(refs: ViewportRefs) {
   refs.dragStartBoundsRef.current.clear();
 }
 
+// Text fields and dialogs own their Escape key.
+const ESCAPE_OWNER_SELECTOR =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
+
+/** Placing a template, prefab, or held paste: a left press only places, it never selects. */
+function isPlacing(): boolean {
+  const { placingTemplate, placingPrefab, placingClipboard } = useSceneStore.getState();
+  return Boolean(placingTemplate || placingPrefab || placingClipboard);
+}
+
 /**
  * Cancels an unresolved entity press or an in-progress marquee without
  * changing the selection (Escape, window blur, or a lost mouseup).
@@ -242,6 +252,8 @@ export function useViewportInteractions({
       if (e.button !== 0) return;
       e.stopPropagation();
       refs.entityClickHandledRef.current = true;
+      // The click places; it must not also drag the selection.
+      if (isPlacing()) return;
 
       const store = useSceneStore.getState();
       const { camera } = store;
@@ -258,6 +270,11 @@ export function useViewportInteractions({
   const onEntityPointerDown = useCallback(
     (capturedUID: string, e: PIXI.FederatedPointerEvent) => {
       if (e.button !== 0) return;
+      if (isPlacing()) {
+        // The click places; flagging it keeps onViewportClick from clearing the placed selection.
+        refs.entityClickHandledRef.current = true;
+        return;
+      }
       useSceneStore.getState().flushInspectorEdits();
       const store = useSceneStore.getState();
       const { tool, camera, selectedUIDs } = store;
@@ -415,6 +432,12 @@ export function useViewportInteractions({
           refs.isPanningRef.current = true;
           refs.lastPanPosRef.current = { x: e.clientX, y: e.clientY };
           e.preventDefault();
+          return;
+        }
+
+        if (isPlacing()) {
+          // The click places (see onClick): no marquee, and onViewportClick keeps the placed selection.
+          refs.entityClickHandledRef.current = true;
           return;
         }
 
@@ -862,6 +885,8 @@ export function useViewportInteractions({
         e.preventDefault();
         return;
       }
+      // Esc there cancels an edit or closes the dialog; it must not drop the held paste too.
+      if (e.target instanceof Element && e.target.closest(ESCAPE_OWNER_SELECTOR)) return;
       const store = useSceneStore.getState();
       if (store.placingClipboard) {
         e.preventDefault();
