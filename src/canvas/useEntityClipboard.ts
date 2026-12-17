@@ -18,7 +18,8 @@ function hasTextSelection(): boolean {
 }
 
 /**
- * Copies and pastes scene entities as XML text through the system clipboard.
+ * Copies, cuts, and pastes scene entities as XML text through the system clipboard.
+ * Cut is a copy followed by deleting the selection, as one undo step.
  * Pastes land at the pointer, or at the center of the visible viewport when the pointer is elsewhere.
  */
 export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) {
@@ -42,12 +43,22 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
       );
     };
 
-    const onCopy = (event: ClipboardEvent) => {
-      if (!event.clipboardData || isOwnedElsewhere(event) || hasTextSelection()) return;
+    // Returns whether the selection was written to the clipboard.
+    const writeSelection = (event: ClipboardEvent): boolean => {
+      if (!event.clipboardData || isOwnedElsewhere(event) || hasTextSelection()) return false;
       const xml = useSceneStore.getState().copySelectedAsXml();
-      if (xml === null) return;
+      if (xml === null) return false;
       event.clipboardData.setData('text/plain', xml);
       event.preventDefault();
+      return true;
+    };
+
+    const onCopy = (event: ClipboardEvent) => {
+      writeSelection(event);
+    };
+
+    const onCut = (event: ClipboardEvent) => {
+      if (writeSelection(event)) useSceneStore.getState().deleteSelected();
     };
 
     const onPaste = (event: ClipboardEvent) => {
@@ -62,11 +73,13 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
     document.addEventListener('mousemove', onMouseMove);
     document.documentElement.addEventListener('mouseleave', onMouseLeave);
     document.addEventListener('copy', onCopy);
+    document.addEventListener('cut', onCut);
     document.addEventListener('paste', onPaste);
     return () => {
       document.removeEventListener('mousemove', onMouseMove);
       document.documentElement.removeEventListener('mouseleave', onMouseLeave);
       document.removeEventListener('copy', onCopy);
+      document.removeEventListener('cut', onCut);
       document.removeEventListener('paste', onPaste);
     };
   }, [containerRef]);

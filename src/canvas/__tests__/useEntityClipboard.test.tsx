@@ -31,7 +31,7 @@ function Harness() {
   );
 }
 
-function fireClipboard(type: 'copy' | 'paste', target: Element = document.body, text = '') {
+function fireClipboard(type: 'copy' | 'cut' | 'paste', target: Element = document.body, text = '') {
   const data = new Map<string, string>(text ? [['text/plain', text]] : []);
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'clipboardData', {
@@ -100,6 +100,33 @@ describe('useEntityClipboard', () => {
     expect(lastPosition()).toEqual(VIEWPORT_CENTER);
   });
 
+  it('cuts the selection: writes its XML and deletes it as one undo step', () => {
+    const historyIndex = useSceneStore.getState().historyIndex;
+    const cut = fireClipboard('cut');
+    expect(cut.prevented).toBe(true);
+    expect(parseClipboardEntities(cut.written!)).toHaveLength(1);
+    expect(entityCount()).toBe(0);
+    expect(useSceneStore.getState().selectedUIDs).toEqual([]);
+    expect(useSceneStore.getState().historyIndex).toBe(historyIndex + 1);
+
+    act(() => useSceneStore.getState().undo());
+    expect(entityCount()).toBe(1);
+
+    fireClipboard('paste', document.body, cut.written);
+    expect(entityCount()).toBe(2);
+  });
+
+  it('does not cut or delete when nothing is selected or text is highlighted', () => {
+    act(() => useSceneStore.getState().setSelection([]));
+    expect(fireClipboard('cut')).toEqual({ prevented: false, written: undefined });
+    expect(entityCount()).toBe(1);
+
+    act(() => useSceneStore.getState().selectEntity('a'));
+    window.getSelection()!.selectAllChildren(document.querySelector('p')!);
+    expect(fireClipboard('cut')).toEqual({ prevented: false, written: undefined });
+    expect(entityCount()).toBe(1);
+  });
+
   it('keeps the current clipboard when no entity is selected', () => {
     act(() => useSceneStore.getState().setSelection([]));
     expect(fireClipboard('copy')).toEqual({ prevented: false, written: undefined });
@@ -120,6 +147,7 @@ describe('useEntityClipboard', () => {
     selector => {
       const target = document.querySelector(selector)!;
       expect(fireClipboard('copy', target)).toEqual({ prevented: false, written: undefined });
+      expect(fireClipboard('cut', target)).toEqual({ prevented: false, written: undefined });
       expect(fireClipboard('paste', target, ENTITY_XML).prevented).toBe(false);
       expect(entityCount()).toBe(1);
     },

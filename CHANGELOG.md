@@ -70,7 +70,8 @@ editor-only and are not saved to the scene.
 - Copy and paste use the system clipboard: selected entities and their children are
   copied as XML text and can be pasted into another scene, tab, or window. Entity XML
   copied from an `.esc` file can be pasted too. Pasted entities are centered at the
-  pointer, or in the visible viewport when the pointer is outside it.
+  pointer, or in the visible viewport when the pointer is outside it. `Ctrl`/`Cmd`+`X`
+  cuts: it copies the selection the same way and deletes it, as one undo step.
 - The Settings popover is capped to the window height and scrolls.
 - Inspector sprite cut fields are labelled Col (x) and Row (y).
 
