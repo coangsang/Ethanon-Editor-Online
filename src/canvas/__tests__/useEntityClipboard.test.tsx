@@ -142,7 +142,7 @@ describe('useEntityClipboard', () => {
     expect(entityCount()).toBe(1);
   });
 
-  it.each(['input', 'textarea', 'select', '[contenteditable] span', '[aria-modal] button'])(
+  it.each(['input', 'textarea', '[contenteditable] span', '[aria-modal] button'])(
     'ignores events from %s',
     selector => {
       const target = document.querySelector(selector)!;
@@ -158,6 +158,19 @@ describe('useEntityClipboard', () => {
     expect(fireClipboard('copy').prevented).toBe(false);
     expect(fireClipboard('paste', document.body, ENTITY_XML).prevented).toBe(false);
     expect(entityCount()).toBe(1);
+  });
+
+  it('handles entity copy and paste while a select has focus', () => {
+    const select = document.querySelector('select')!;
+    select.focus();
+
+    const copied = fireClipboard('copy', select);
+    expect(copied.prevented).toBe(true);
+    expect(copied.written).toContain('<Entity');
+
+    const pasted = fireClipboard('paste', select, ENTITY_XML);
+    expect(pasted.prevented).toBe(true);
+    expect(entityCount()).toBe(2);
   });
 
   it('stops listening after unmount', () => {

@@ -248,3 +248,94 @@ describe('Entity Duplicate, Copy, and Paste', () => {
     expect(useSceneStore.getState()).toBe(before);
   });
 });
+
+describe('custom data refs across scenes', () => {
+  const SCENE_1_XML = `<Ethanon><SceneProperties /><EntitiesInScene>
+  <Entity id="5" spriteFrame="0" editorEntityUID="src" editorEntityName="Src">
+    <EntityName>src.ent</EntityName><Position x="0" y="0" z="0" angle="0" />
+    <Entity><FileName>src.ent</FileName></Entity>
+  </Entity>
+  <Entity id="6" spriteFrame="0" editorEntityUID="user" editorEntityName="User">
+    <EntityName>user.ent</EntityName><Position x="10" y="0" z="0" angle="0" />
+    <Entity><FileName>user.ent</FileName><CustomData>
+      <Variable><Type>int</Type><Name>idRef</Name><Value refEditorUID="src" refType="baseData" refValue="id">5</Value></Variable>
+    </CustomData></Entity>
+  </Entity>
+</EntitiesInScene></Ethanon>`;
+
+  const SCENE_2_XML = `<Ethanon><SceneProperties /><EntitiesInScene>
+  <Entity id="5" spriteFrame="0" editorEntityUID="other" editorEntityName="Other">
+    <EntityName>other.ent</EntityName><Position x="0" y="0" z="0" angle="0" />
+    <Entity><FileName>other.ent</FileName></Entity>
+  </Entity>
+</EntitiesInScene></Ethanon>`;
+
+  function loadAndReset(xml: string) {
+    useSceneStore.getState().loadScene(xml);
+    useSceneStore.setState({ snapToGrid: false, pasteMode: 'immediate' });
+  }
+
+  it('keeps a broken ref on cross-scene paste at pointer', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('user');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+
+    loadAndReset(SCENE_2_XML);
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 })).toBe(true);
+
+    const { scene, selectedUIDs } = useSceneStore.getState();
+    const pasted = scene.entities.find(e => e.editorEntityUID === selectedUIDs[0])!;
+    // Left as a broken ref, as after deleting the target, so the Inspector flags it.
+    expect(pasted.customData).toEqual([{
+      type: 'int', name: 'idRef', value: '5', refEditorUID: 'src', refType: 'baseData', refValue: 'id',
+    }]);
+  });
+
+  it('keeps a broken ref on cross-scene paste in place', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('user');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+
+    loadAndReset(SCENE_2_XML);
+    expect(useSceneStore.getState().pasteEntitiesInPlace(xml)).toBe(true);
+
+    const { scene, selectedUIDs } = useSceneStore.getState();
+    const pasted = scene.entities.find(e => e.editorEntityUID === selectedUIDs[0])!;
+    // Left as a broken ref, as after deleting the target, so the Inspector flags it.
+    expect(pasted.customData).toEqual([{
+      type: 'int', name: 'idRef', value: '5', refEditorUID: 'src', refType: 'baseData', refValue: 'id',
+    }]);
+  });
+
+  it('keeps the ref on same-scene paste', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('user');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 50, y: 50 })).toBe(true);
+
+    const { scene, selectedUIDs } = useSceneStore.getState();
+    const pasted = scene.entities.find(e => e.editorEntityUID === selectedUIDs[0])!;
+    expect(pasted.customData[0]).toMatchObject({
+      refEditorUID: 'src',
+      refType: 'baseData',
+      refValue: 'id',
+      value: '5',
+    });
+  });
+
+  it('keeps an internal ref when copying both entities across scenes', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().setSelection(['src', 'user']);
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+
+    loadAndReset(SCENE_2_XML);
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 })).toBe(true);
+
+    const entities = useSceneStore.getState().scene.entities;
+    const pastedSrc = entities.find(e => e.editorEntityUID !== 'other' && e.entityName === 'src.ent')!;
+    const pastedUser = entities.find(e => e.editorEntityUID !== 'other' && e.entityName === 'user.ent')!;
+    expect(pastedUser.customData[0].refEditorUID).toBe(pastedSrc.editorEntityUID);
+    expect(pastedUser.customData[0].value).toBe(String(pastedSrc.id));
+  });
+});

@@ -3,8 +3,9 @@ import { useSceneStore } from '../store/sceneStore';
 import { screenToWorld } from './viewportMath';
 
 // Surfaces that own their clipboard events: text fields, and dialogs covering the scene.
+// A <select> has no text to copy or paste, so a focused one (such as Paste Mode) does not block entity copy/paste.
 const CLIPBOARD_OWNER_SELECTOR =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
+  'input, textarea, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
 
 function isOwnedElsewhere(event: ClipboardEvent): boolean {
   return event.defaultPrevented || [event.target, document.activeElement].some(

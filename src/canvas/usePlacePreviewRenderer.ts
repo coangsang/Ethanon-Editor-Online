@@ -1,11 +1,11 @@
 /* eslint react-hooks/immutability: off, react-hooks/preserve-manual-memoization: off */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as PIXI from 'pixi.js';
 import type { EntityInstance, EntityTemplate } from '../types';
 import { useSceneStore } from '../store/sceneStore';
 import { resolveEntityTemplate, resolveExternalTemplate } from '../utils/entityTemplate';
 import { instantiatePrefab } from '../utils/prefabUtils';
-import { clonePastedEntitiesAt } from '../utils/pastePlacement';
+import { createPastePreview, placePastePreview } from '../utils/pastePlacement';
 import { applyEntityTransformToMesh, computeParallaxContext, createEntityMesh, snapVal } from './viewportMath';
 import { computeAmbientColor, rgbToTint } from './ambientLighting';
 import type { RenderFrame, ViewportRefs } from './viewportTypes';
@@ -39,6 +39,11 @@ export function usePlacePreviewRenderer({
 }: UsePlacePreviewRendererParams) {
   const placingPrefab = useSceneStore(s => s.placingPrefab);
   const placingClipboard = useSceneStore(s => s.placingClipboard);
+  // Cloned once per held paste; a mouse move only shifts it.
+  const clipboardPreview = useMemo(
+    () => (placingClipboard ? createPastePreview(placingClipboard) : null),
+    [placingClipboard],
+  );
   const extraMeshesRef = useRef<PIXI.Mesh[]>([]);
 
   const clearExtraMeshes = useCallback(() => {
@@ -106,9 +111,9 @@ export function usePlacePreviewRenderer({
         return { entity: ent, template: tmpl };
       });
 
-    if (placingClipboard) {
-      const placed = clonePastedEntitiesAt(placingClipboard, { x: mouseState.x, y: mouseState.y }, [], snapToGrid, gridSize);
-      entitiesToPreview = mapEntitiesToPreview(placed?.newClonedEntities ?? []);
+    if (clipboardPreview) {
+      const placed = placePastePreview(clipboardPreview, { x: mouseState.x, y: mouseState.y }, snapToGrid, gridSize);
+      entitiesToPreview = mapEntitiesToPreview(placed);
     } else if (placingPrefab) {
       const instantiated = instantiatePrefab(placingPrefab.entities, { x: posX, y: posY }, []);
       entitiesToPreview = mapEntitiesToPreview(instantiated);
@@ -258,6 +263,7 @@ export function usePlacePreviewRenderer({
     placingTemplate,
     placingPrefab,
     placingClipboard,
+    clipboardPreview,
     templates,
     snapToGrid,
     getRenderFrame,
