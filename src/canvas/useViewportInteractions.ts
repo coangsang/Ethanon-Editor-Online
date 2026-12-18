@@ -1,7 +1,7 @@
 /* eslint react-hooks/immutability: off, react-hooks/preserve-manual-memoization: off */
 import { useCallback, useEffect } from "react";
 import * as PIXI from "pixi.js";
-import { useSceneStore } from "../store/sceneStore";
+import { isPlacing, useSceneStore } from "../store/sceneStore";
 import {
   getAllDescendantUIDs,
   type WorldTransformPatch,
@@ -97,9 +97,21 @@ const ESCAPE_OWNER_SELECTOR =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
 
 /** Placing a template, prefab, or held paste: a left press only places, it never selects. */
-function isPlacing(): boolean {
-  const { placingTemplate, placingPrefab, placingClipboard } = useSceneStore.getState();
-  return Boolean(placingTemplate || placingPrefab || placingClipboard);
+function isPlacingNow(): boolean {
+  return isPlacing(useSceneStore.getState());
+}
+
+/**
+ * A mouse gesture that has not changed the selection yet, or is moving it.
+ * Editing the selection meanwhile (Delete, cut, paste) would act on what the gesture is about to replace.
+ */
+export function hasSelectionGestureInProgress(refs: ViewportRefs): boolean {
+  return Boolean(
+    refs.isDraggingEntityRef.current ||
+    refs.isRotatingRef.current ||
+    refs.isMarqueeRef.current ||
+    refs.pendingEntityPressRef.current,
+  );
 }
 
 /**
@@ -253,7 +265,7 @@ export function useViewportInteractions({
       e.stopPropagation();
       refs.entityClickHandledRef.current = true;
       // The click places; it must not also drag the selection.
-      if (isPlacing()) return;
+      if (isPlacingNow()) return;
 
       const store = useSceneStore.getState();
       const { camera } = store;
@@ -270,7 +282,7 @@ export function useViewportInteractions({
   const onEntityPointerDown = useCallback(
     (capturedUID: string, e: PIXI.FederatedPointerEvent) => {
       if (e.button !== 0) return;
-      if (isPlacing()) {
+      if (isPlacingNow()) {
         // The click places; flagging it keeps onViewportClick from clearing the placed selection.
         refs.entityClickHandledRef.current = true;
         return;
@@ -435,7 +447,7 @@ export function useViewportInteractions({
           return;
         }
 
-        if (isPlacing()) {
+        if (isPlacingNow()) {
           // The click places (see onClick): no marquee, and onViewportClick keeps the placed selection.
           refs.entityClickHandledRef.current = true;
           return;
@@ -462,8 +474,7 @@ export function useViewportInteractions({
 
     const onMouseMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
-      const { camera, placingTemplate, placingPrefab, placingClipboard } =
-        useSceneStore.getState();
+      const { camera } = useSceneStore.getState();
       const world = screenToWorld(
         e.clientX - rect.left,
         e.clientY - rect.top,
@@ -476,7 +487,7 @@ export function useViewportInteractions({
         e.clientY <= rect.bottom;
       refs.placePreviewMouseRef.current = { x: world.x, y: world.y, isOver };
 
-      if (placingTemplate || placingPrefab || placingClipboard) {
+      if (isPlacingNow()) {
         refs.updatePlacePreviewRef.current(world.x, world.y, isOver);
       }
 
@@ -684,12 +695,9 @@ export function useViewportInteractions({
       // macOS reports Ctrl+left-click as a context menu; it is a selection
       // modifier here, so keep the browser menu from opening over the canvas.
       if (e.ctrlKey && e.button === 0) e.preventDefault();
-      const store = useSceneStore.getState();
-      if (store.placingTemplate || store.placingPrefab || store.placingClipboard) {
+      if (isPlacingNow()) {
         e.preventDefault();
-        store.setPlacingTemplate(null);
-        store.setPlacingPrefab(null);
-        store.setPlacingClipboard(null);
+        useSceneStore.getState().clearPlacing();
       }
     };
 
@@ -827,7 +835,7 @@ export function useViewportInteractions({
     };
 
     const onClick = (e: MouseEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !isPlacingNow()) return;
       const {
         placingTemplate,
         placingPrefab,
@@ -836,39 +844,12 @@ export function useViewportInteractions({
         instantiatePlacingPrefab,
         instantiatePlacingClipboard,
       } = useSceneStore.getState();
+      const rect = canvas.getBoundingClientRect();
+      const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camera);
 
-      if (placingClipboard) {
-        const rect = canvas.getBoundingClientRect();
-        const world = screenToWorld(
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          camera,
-        );
-        instantiatePlacingClipboard(world.x, world.y);
-        return;
-      }
-
-      if (placingPrefab) {
-        const rect = canvas.getBoundingClientRect();
-        const world = screenToWorld(
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          camera,
-        );
-        instantiatePlacingPrefab(world.x, world.y);
-        return;
-      }
-
-      if (placingTemplate) {
-        const rect = canvas.getBoundingClientRect();
-        const world = screenToWorld(
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          camera,
-        );
-        addEntity(placingTemplate, world.x, world.y);
-        return;
-      }
+      if (placingClipboard) instantiatePlacingClipboard(world.x, world.y);
+      else if (placingPrefab) instantiatePlacingPrefab(world.x, world.y);
+      else if (placingTemplate) addEntity(placingTemplate, world.x, world.y);
     };
 
     // Capture phase on window runs before Pixi's canvas listeners, so these
@@ -885,12 +866,11 @@ export function useViewportInteractions({
         e.preventDefault();
         return;
       }
-      // Esc there cancels an edit or closes the dialog; it must not drop the held paste too.
+      // Esc there cancels an edit or closes the dialog; it must not end placing too.
       if (e.target instanceof Element && e.target.closest(ESCAPE_OWNER_SELECTOR)) return;
-      const store = useSceneStore.getState();
-      if (store.placingClipboard) {
+      if (isPlacingNow()) {
         e.preventDefault();
-        store.setPlacingClipboard(null);
+        useSceneStore.getState().clearPlacing();
       }
     };
 
@@ -1075,13 +1055,7 @@ export function useViewportInteractions({
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        if (
-          refs.isDraggingEntityRef.current ||
-          refs.isRotatingRef.current ||
-          refs.isMarqueeRef.current ||
-          refs.pendingEntityPressRef.current ||
-          store.selectedUIDs.length === 0
-        ) {
+        if (hasSelectionGestureInProgress(refs) || store.selectedUIDs.length === 0) {
           return;
         }
         store.deleteSelected();

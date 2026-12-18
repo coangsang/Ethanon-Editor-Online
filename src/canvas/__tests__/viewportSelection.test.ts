@@ -795,5 +795,82 @@ describe('useViewportInteractions viewport selection', () => {
         modal.remove();
       }
     });
+
+    it('H6: Escape ends template and prefab placing', () => {
+      setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(useSceneStore.getState().placingTemplate).toBeNull();
+
+      useSceneStore.setState({ placingPrefab: { name: 'p', entities: [] } });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(useSceneStore.getState().placingPrefab).toBeNull();
+    });
+
+    it('H7: Escape inside an input keeps template placing', () => {
+      setupHook();
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      try {
+        useSceneStore.setState({ placingTemplate: 'x.ent' });
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingTemplate).toBe('x.ent');
+      } finally {
+        input.remove();
+      }
+    });
+
+    it('H8: right-click ends any placing', () => {
+      setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', placingPrefab: null, placingClipboard: null });
+      const ev = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(ev);
+
+      const state = useSceneStore.getState();
+      expect(state.placingTemplate).toBeNull();
+      expect(state.placingPrefab).toBeNull();
+      expect(state.placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
+    });
+
+    it('H9: template click places at the click point', () => {
+      const addEntity = vi.fn();
+      const hook = renderHook(() =>
+        useViewportInteractions({
+          refs,
+          setCamera: vi.fn(),
+          addEntity,
+          updateWorldTransform: vi.fn() as any,
+          setParallaxOriginNormalized: vi.fn(),
+        })
+      );
+      unmountHook = hook.unmount;
+
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+
+      expect(addEntity).toHaveBeenCalledTimes(1);
+      expect(addEntity).toHaveBeenCalledWith('x.ent', 100, 50);
+    });
+
+    it('H10: a click while not placing does nothing', () => {
+      const addEntity = vi.fn();
+      const hook = renderHook(() =>
+        useViewportInteractions({
+          refs,
+          setCamera: vi.fn(),
+          addEntity,
+          updateWorldTransform: vi.fn() as any,
+          setParallaxOriginNormalized: vi.fn(),
+        })
+      );
+      unmountHook = hook.unmount;
+
+      const before = useSceneStore.getState().scene.entities.length;
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+
+      expect(addEntity).not.toHaveBeenCalled();
+      expect(useSceneStore.getState().scene.entities).toHaveLength(before);
+    });
   });
 });

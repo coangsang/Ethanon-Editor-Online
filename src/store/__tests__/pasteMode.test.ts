@@ -141,3 +141,101 @@ describe('pasteMode behavior', () => {
     expect(pasted.position).toEqual({ x: 1, y: 2, z: 0 });
   });
 });
+
+describe('placing cleanup', () => {
+  let useSceneStore: typeof import('../sceneStore')['useSceneStore'];
+  let isPlacing: typeof import('../sceneStore')['isPlacing'];
+
+  beforeEach(async () => {
+    localStorage.removeItem(STORAGE_KEY);
+    vi.resetModules();
+    ({ useSceneStore, isPlacing } = await import('../sceneStore'));
+    useSceneStore.getState().loadScene(`<Ethanon><EntitiesInScene>${ENTITY_XML}</EntitiesInScene></Ethanon>`);
+    useSceneStore.setState({ snapToGrid: false, pasteMode: 'immediate' });
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(STORAGE_KEY);
+  });
+
+  it('A1: immediate paste ends template placing', () => {
+    useSceneStore.setState({ placingTemplate: 'x.ent' });
+    useSceneStore.getState().selectEntity('a');
+    const ok = useSceneStore.getState().pasteEntitiesFromXml(useSceneStore.getState().copySelectedAsXml()!, { x: 10, y: 10 });
+    const state = useSceneStore.getState();
+
+    expect(ok).toBe(true);
+    expect(state.placingTemplate).toBeNull();
+    expect(state.placingPrefab).toBeNull();
+    expect(state.placingClipboard).toBeNull();
+    expect(state.scene.entities).toHaveLength(2);
+  });
+
+  it('A2: immediate paste ends prefab placing', () => {
+    useSceneStore.setState({ placingPrefab: { name: 'p', entities: [] } });
+    useSceneStore.getState().selectEntity('a');
+    const ok = useSceneStore.getState().pasteEntitiesFromXml(useSceneStore.getState().copySelectedAsXml()!, { x: 10, y: 10 });
+    const state = useSceneStore.getState();
+
+    expect(ok).toBe(true);
+    expect(state.placingPrefab).toBeNull();
+    expect(state.scene.entities).toHaveLength(2);
+  });
+
+  it('A3: pasteEntitiesInPlace ends template placing', () => {
+    useSceneStore.setState({ placingTemplate: 'x.ent' });
+    useSceneStore.getState().selectEntity('a');
+    const ok = useSceneStore.getState().pasteEntitiesInPlace(useSceneStore.getState().copySelectedAsXml()!);
+
+    expect(ok).toBe(true);
+    expect(useSceneStore.getState().placingTemplate).toBeNull();
+  });
+
+  it('A4: clearPlacing sets all three placing fields to null', () => {
+    useSceneStore.setState({
+      placingTemplate: 'x.ent',
+      placingPrefab: { name: 'p', entities: [] },
+      placingClipboard: [],
+    });
+    useSceneStore.getState().clearPlacing();
+    const state = useSceneStore.getState();
+
+    expect(state.placingTemplate).toBeNull();
+    expect(state.placingPrefab).toBeNull();
+    expect(state.placingClipboard).toBeNull();
+  });
+
+  it('A5: isPlacing reflects whether any placing mode is active', () => {
+    expect(isPlacing({ placingTemplate: null, placingPrefab: null, placingClipboard: null })).toBe(false);
+    expect(isPlacing({ placingTemplate: 'x.ent', placingPrefab: null, placingClipboard: null })).toBe(true);
+    expect(isPlacing({ placingTemplate: null, placingPrefab: { name: 'p', entities: [] }, placingClipboard: null })).toBe(true);
+    expect(isPlacing({ placingTemplate: null, placingPrefab: null, placingClipboard: [] })).toBe(true);
+  });
+
+  it('A6: place mode leaves the scene and history alone', () => {
+    useSceneStore.getState().selectEntity('a');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+    useSceneStore.setState({ pasteMode: 'place' });
+    const historyLength = useSceneStore.getState().history.length;
+    const entityCount = useSceneStore.getState().scene.entities.length;
+
+    const ok = useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 });
+    const state = useSceneStore.getState();
+
+    expect(ok).toBe(true);
+    expect(state.placingClipboard).not.toBeNull();
+    expect(state.history).toHaveLength(historyLength);
+    expect(state.scene.entities).toHaveLength(entityCount);
+  });
+
+  it('A7: place mode rejects XML with no root', () => {
+    const cycleXml =
+      '<Entity id="1" editorEntityUID="x" editorParentEntity="y"><EntityName>x.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>x.ent</FileName></Entity></Entity>' +
+      '<Entity id="2" editorEntityUID="y" editorParentEntity="x"><EntityName>y.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>y.ent</FileName></Entity></Entity>';
+    useSceneStore.setState({ pasteMode: 'place' });
+
+    const ok = useSceneStore.getState().pasteEntitiesFromXml(cycleXml, { x: 0, y: 0 });
+    expect(ok).toBe(false);
+    expect(useSceneStore.getState().placingClipboard).toBeNull();
+  });
+});

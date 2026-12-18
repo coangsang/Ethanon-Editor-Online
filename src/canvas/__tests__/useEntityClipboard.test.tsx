@@ -14,9 +14,9 @@ const VIEWPORT_RECT = { left: 100, top: 50, width: 400, height: 200 } as DOMRect
 const CAMERA = { x: 10, y: 20, zoom: 2 };
 const VIEWPORT_CENTER = { x: 95, y: 40, z: 0 };
 
-function Harness() {
+function Harness({ isSelectionGestureActive }: { isSelectionGestureActive?: () => boolean } = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
-  useEntityClipboard(containerRef);
+  useEntityClipboard(containerRef, isSelectionGestureActive);
   return (
     <div>
       <div ref={containerRef}><canvas /></div>
@@ -243,5 +243,36 @@ describe('useEntityClipboard', () => {
     expect(res.prevented).toBe(true);
     expect(entityCount()).toBe(1);
     expect(useSceneStore.getState().placingClipboard).toHaveLength(1);
+  });
+
+  it('C1: a gesture in progress blocks cut and paste but not copy', () => {
+    cleanup();
+    render(<StrictMode><Harness isSelectionGestureActive={() => true} /></StrictMode>);
+    document.querySelector('canvas')!.parentElement!.getBoundingClientRect = () => VIEWPORT_RECT;
+
+    expect(fireClipboard('cut')).toEqual({ prevented: false, written: undefined });
+    expect(entityCount()).toBe(1);
+
+    expect(fireClipboard('paste', document.body, ENTITY_XML).prevented).toBe(false);
+    expect(entityCount()).toBe(1);
+
+    const copied = fireClipboard('copy');
+    expect(copied.prevented).toBe(true);
+    expect(copied.written).toContain('<Entity');
+  });
+
+  it('C2: the gesture check is read at event time', () => {
+    let busy = true;
+    cleanup();
+    render(<StrictMode><Harness isSelectionGestureActive={() => busy} /></StrictMode>);
+    document.querySelector('canvas')!.parentElement!.getBoundingClientRect = () => VIEWPORT_RECT;
+
+    expect(fireClipboard('cut')).toEqual({ prevented: false, written: undefined });
+    expect(entityCount()).toBe(1);
+
+    busy = false;
+    const cut = fireClipboard('cut');
+    expect(cut.prevented).toBe(true);
+    expect(entityCount()).toBe(0);
   });
 });

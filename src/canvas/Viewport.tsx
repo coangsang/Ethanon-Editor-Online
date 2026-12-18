@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { useEntityMeshRenderer } from './useEntityMeshRenderer';
 import { useEntityCustomRenderer } from './useEntityCustomRenderer';
 import { usePixiStage } from './usePixiStage';
 import { usePlacePreviewRenderer } from './usePlacePreviewRenderer';
-import { useViewportInteractions } from './useViewportInteractions';
+import { hasSelectionGestureInProgress, useViewportInteractions } from './useViewportInteractions';
 import { useEntityClipboard } from './useEntityClipboard';
 import { useViewportRefs } from './useViewportRefs';
 import { useViewportSelection } from './useViewportSelection';
@@ -73,7 +73,8 @@ export function Viewport() {
     setParallaxOriginNormalized,
   });
 
-  useEntityClipboard(containerRef);
+  const isSelectionGestureActive = useCallback(() => hasSelectionGestureInProgress(refs), [refs]);
+  useEntityClipboard(containerRef, isSelectionGestureActive);
 
   useEntityMeshRenderer({
     refs,

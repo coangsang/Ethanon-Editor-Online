@@ -13,6 +13,9 @@ function isOwnedElsewhere(event: ClipboardEvent): boolean {
   );
 }
 
+// Stable default, so the listeners are not re-attached on every render.
+const noGesture = () => false;
+
 function hasTextSelection(): boolean {
   const selection = window.getSelection();
   return selection !== null && !selection.isCollapsed && selection.toString().length > 0;
@@ -23,8 +26,13 @@ function hasTextSelection(): boolean {
  * Cut is a copy followed by deleting the selection, as one undo step.
  * Pastes land at the pointer, or at the center of the visible viewport when the pointer is elsewhere.
  * Ctrl/Cmd+Shift+V pastes in place, at the coordinates in the XML.
+ * While `isSelectionGestureActive` reports a press, drag, or marquee in progress, cut and paste are
+ * ignored, as Delete is: they would act on the selection the gesture is about to replace.
  */
-export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) {
+export function useEntityClipboard(
+  containerRef: RefObject<HTMLElement | null>,
+  isSelectionGestureActive: () => boolean = noGesture,
+) {
   useEffect(() => {
     // Kept in client pixels: the camera can change without the pointer moving.
     let pointer: { x: number; y: number } | null = null;
@@ -69,6 +77,7 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
     };
 
     const onCut = (event: ClipboardEvent) => {
+      if (isSelectionGestureActive()) return;
       if (writeSelection(event)) useSceneStore.getState().deleteSelected();
     };
 
@@ -76,7 +85,7 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
       const inPlace = pasteInPlace;
       pasteInPlace = false;
       const container = containerRef.current;
-      if (!container || !event.clipboardData || isOwnedElsewhere(event)) return;
+      if (!container || !event.clipboardData || isOwnedElsewhere(event) || isSelectionGestureActive()) return;
       const text = event.clipboardData.getData('text/plain');
       const store = useSceneStore.getState();
       const pasted = inPlace
@@ -102,5 +111,5 @@ export function useEntityClipboard(containerRef: RefObject<HTMLElement | null>) 
       document.removeEventListener('cut', onCut);
       document.removeEventListener('paste', onPaste);
     };
-  }, [containerRef]);
+  }, [containerRef, isSelectionGestureActive]);
 }

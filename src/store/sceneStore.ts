@@ -7,7 +7,7 @@ import { serializePrefab } from '../io/serializePrefab';
 import { parseClipboardEntities, serializeClipboardEntities } from '../io/clipboardEntities';
 import { computeLocalFromWorld } from '../utils/transformMath';
 import { ensureEntExtension, entityHasFileNameTag, findEntitiesWithInvalidCollision } from '../utils/entityTemplate';
-import { instantiatePrefab, cloneEntityTree } from '../utils/prefabUtils';
+import { instantiatePrefab, cloneEntityTree, type CloneEntityTreeResult } from '../utils/prefabUtils';
 import { collectAffectedSubscriberUids, syncEntitiesCustomDataRefs } from '../utils/customDataRef';
 import {
   applyLocalTransformPatch,
@@ -90,6 +90,14 @@ const CLEAN_SCENE_FILE_KEY = 'ethanon_clean_scene_file';
 const CLAMP_ZOOM_TO_SCENE_KEY = 'ethanon_clamp_zoom_to_scene';
 const MARQUEE_SELECT_MODE_KEY = 'ethanon_marquee_select_mode';
 const PASTE_MODE_KEY = 'ethanon_paste_mode';
+
+// Placing a template, a prefab, and a held paste exclude one another: starting or ending one spreads this.
+const NO_PLACING = { placingTemplate: null, placingPrefab: null, placingClipboard: null } as const;
+
+/** Whether a left click on the viewport places a template, prefab, or held paste. */
+export function isPlacing(state: Pick<SceneStore, 'placingTemplate' | 'placingPrefab' | 'placingClipboard'>): boolean {
+  return Boolean(state.placingTemplate || state.placingPrefab || state.placingClipboard);
+}
 
 function getPasteModeFromStorage(): PasteMode {
   try {
@@ -263,6 +271,8 @@ interface SceneStore {
   instantiatePlacingPrefab: (x: number, y: number) => void;
   setPlacingClipboard: (entities: EntityInstance[] | null) => void;
   instantiatePlacingClipboard: (x: number, y: number) => void;
+  /** Ends placing a template, prefab, or held paste. */
+  clearPlacing: () => void;
   toggleGrid: () => void;
   toggleCursorCoordinates: () => void;
   setGridSize: (size: number) => void;
@@ -304,6 +314,17 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     clearInspectorEdits();
     resetPerformanceProfiler();
     set({ ...state, customRenderSettings: {} });
+  };
+
+  /** Adds pasted entities as one undo step, selects their roots, and ends any placing. */
+  const commitPaste = ({ combinedEntities, newRootUids }: CloneEntityTreeResult) => {
+    const { scene, history, historyIndex } = get();
+    set({
+      scene: { ...scene, entities: combinedEntities },
+      selectedUIDs: newRootUids,
+      ...NO_PLACING,
+      ...pushHistorySnapshot(history, historyIndex, combinedEntities),
+    });
   };
 
   return ({
@@ -1102,23 +1123,18 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     const pastedEntities = parseClipboardEntities(xml);
     if (!pastedEntities) return false;
 
-    get().flushInspectorEdits();
-    const { scene, history, historyIndex, snapToGrid, gridSize, pasteMode } = get();
-    const placed = clonePastedEntitiesAt(pastedEntities, target, scene.entities, snapToGrid, gridSize);
-    if (!placed) return false;
+    if (getPastedRoots(pastedEntities).length === 0) return false;
 
-    if (pasteMode === 'place') {
+    if (get().pasteMode === 'place') {
       get().setPlacingClipboard(pastedEntities);
       return true;
     }
 
-    const { combinedEntities, newRootUids } = placed;
-    const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
-    set({
-      scene: { ...scene, entities: combinedEntities },
-      selectedUIDs: newRootUids,
-      ...hist,
-    });
+    get().flushInspectorEdits();
+    const { scene, snapToGrid, gridSize } = get();
+    const placed = clonePastedEntitiesAt(pastedEntities, target, scene.entities, snapToGrid, gridSize);
+    if (!placed) return false;
+    commitPaste(placed);
     return true;
   },
 
@@ -1127,16 +1143,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     if (!pastedEntities || getPastedRoots(pastedEntities).length === 0) return false;
 
     get().flushInspectorEdits();
-    const { scene, history, historyIndex } = get();
-    const { combinedEntities, newRootUids } = cloneEntityTree(pastedEntities, scene.entities);
-    const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
-    set({
-      scene: { ...scene, entities: combinedEntities },
-      selectedUIDs: newRootUids,
-      // A paste held under the cursor would otherwise place a second copy on the next click.
-      placingClipboard: null,
-      ...hist,
-    });
+    // commitPaste also ends a held paste, which would otherwise place a second copy on the next click.
+    commitPaste(cloneEntityTree(pastedEntities, get().scene.entities));
     return true;
   },
 
@@ -1341,28 +1349,21 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     set({ templates, templateImageUrls: imageUrls, templateAtlases: atlases, projectSprites });
   },
 
-  setTool: (tool) => set({ tool, axisConstraint: 'free', placingTemplate: null, placingPrefab: null, placingClipboard: null }),
+  setTool: (tool) => set({ tool, axisConstraint: 'free', ...NO_PLACING }),
   setAxisConstraint: (c) => set({ axisConstraint: c }),
-  setPlacingTemplate: (name) => set({ placingTemplate: name, placingPrefab: null, placingClipboard: null }),
-  setPlacingPrefab: (prefab) => set({ placingPrefab: prefab, placingTemplate: null, placingClipboard: null, tool: 'select' }),
+  setPlacingTemplate: (name) => set({ ...NO_PLACING, placingTemplate: name }),
+  setPlacingPrefab: (prefab) => set({ ...NO_PLACING, placingPrefab: prefab, tool: 'select' }),
   setPlacingClipboard: (entities) => set(entities
-    ? { placingClipboard: entities, placingTemplate: null, placingPrefab: null, tool: 'select' }
+    ? { ...NO_PLACING, placingClipboard: entities, tool: 'select' }
     : { placingClipboard: null }),
+  clearPlacing: () => set(NO_PLACING),
   /** Places the held paste once, centered at (x, y), then ends placing. */
   instantiatePlacingClipboard: (x, y) => {
     get().flushInspectorEdits();
-    const { scene, placingClipboard, history, historyIndex, snapToGrid, gridSize } = get();
+    const { scene, placingClipboard, snapToGrid, gridSize } = get();
     if (!placingClipboard) return;
     const placed = clonePastedEntitiesAt(placingClipboard, { x, y }, scene.entities, snapToGrid, gridSize);
-    if (!placed) return;
-
-    const hist = pushHistorySnapshot(history, historyIndex, placed.combinedEntities);
-    set({
-      scene: { ...scene, entities: placed.combinedEntities },
-      selectedUIDs: placed.newRootUids,
-      placingClipboard: null,
-      ...hist,
-    });
+    if (placed) commitPaste(placed);
   },
   instantiatePlacingPrefab: (x, y) => {
     get().flushInspectorEdits();
