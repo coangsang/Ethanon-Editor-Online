@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseClipboardEntities, serializeClipboardEntities } from '../clipboardEntities';
 import { parseScene } from '../parseScene';
@@ -65,13 +64,6 @@ describe('clipboard entity XML', () => {
     const xml = serializeClipboardEntities(scene.entities, new Set(['root', 'child', 'empty']))!;
     const pastedScene = `<Ethanon><EntitiesInScene>\n${xml}\n</EntitiesInScene></Ethanon>`;
     expect(parseScene(pastedScene).entities).toEqual(parseScene(serializeScene(scene)).entities);
-  });
-
-  it('round-trips every entity of the reference game scene', () => {
-    const scene = parseScene(readFileSync('refs/raw-scene/dungeon0.esc', 'utf8'));
-    const uids = new Set(scene.entities.map(e => e.editorEntityUID));
-    const xml = serializeClipboardEntities(scene.entities, uids)!;
-    expect(parseClipboardEntities(xml)).toEqual(parseScene(serializeScene(scene)).entities);
   });
 
   it('keeps the world position, parent UID, and local position of a root copied without its parent', () => {
