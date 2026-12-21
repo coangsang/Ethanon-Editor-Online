@@ -3036,7 +3036,7 @@
   },
   {
     "id": "lock:src-tauri/Cargo.lock",
-    "license": "sha256:a6087ab020a067fd31794b3d80d613f2b81970ffc1aca84567d436b3adb988cc",
+    "license": "sha256:ccc3cf3a6d3d5ca560aef6d169fbceb2cb5909efa959a053151840cb1fbc402b",
     "files": []
   }
 ]
