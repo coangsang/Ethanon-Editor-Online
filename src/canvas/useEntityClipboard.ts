@@ -2,15 +2,16 @@ import { useEffect, type RefObject } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { screenToWorld } from './viewportMath';
 
-// Surfaces that own their clipboard events: text fields, and dialogs covering the scene.
+// Text fields own their clipboard events.
 // A <select> has no text to copy or paste, so a focused one (such as Paste Mode) does not block entity copy/paste.
-const CLIPBOARD_OWNER_SELECTOR =
-  'input, textarea, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
+const CLIPBOARD_OWNER_SELECTOR = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 
 function isOwnedElsewhere(event: ClipboardEvent): boolean {
-  return event.defaultPrevented || [event.target, document.activeElement].some(
-    node => node instanceof Element && node.closest(CLIPBOARD_OWNER_SELECTOR) !== null,
-  );
+  // An open dialog covers the scene: focus inside it may sit on the body, so check for the dialog itself.
+  return event.defaultPrevented || document.querySelector('[aria-modal="true"]') !== null
+    || [event.target, document.activeElement].some(
+      node => node instanceof Element && node.closest(CLIPBOARD_OWNER_SELECTOR) !== null,
+    );
 }
 
 // Stable default, so the listeners are not re-attached on every render.

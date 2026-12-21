@@ -324,6 +324,59 @@ describe('custom data refs across scenes', () => {
     });
   });
 
+  it('keeps the UID of a cut entity on paste, so refs to it still resolve', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('src');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+    useSceneStore.getState().deleteSelected();
+
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 300, y: 300 })).toBe(true);
+
+    const entities = useSceneStore.getState().scene.entities;
+    const pasted = entities.find(e => e.editorEntityUID === 'src')!;
+    expect(pasted).toBeDefined();
+    expect(useSceneStore.getState().selectedUIDs).toEqual(['src']);
+    // The paste gets a new id; the ref to its id follows.
+    const user = entities.find(e => e.editorEntityUID === 'user')!;
+    expect(user.customData[0]).toMatchObject({ refEditorUID: 'src', value: String(pasted.id) });
+    expect(pasted.id).not.toBe(5);
+  });
+
+  it('keeps the UID on a cut then paste in place and in Place with cursor mode', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('src');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+    useSceneStore.getState().deleteSelected();
+    expect(useSceneStore.getState().pasteEntitiesInPlace(xml)).toBe(true);
+    expect(useSceneStore.getState().selectedUIDs).toEqual(['src']);
+
+    useSceneStore.getState().deleteSelected();
+    useSceneStore.setState({ pasteMode: 'place' });
+    expect(useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 })).toBe(true);
+    useSceneStore.getState().instantiatePlacingClipboard(40, 40);
+    expect(useSceneStore.getState().selectedUIDs).toEqual(['src']);
+  });
+
+  it('gives a new UID when the copied entity is still in the scene', () => {
+    loadAndReset(SCENE_1_XML);
+    useSceneStore.getState().selectEntity('src');
+    const xml = useSceneStore.getState().copySelectedAsXml()!;
+
+    useSceneStore.getState().pasteEntitiesFromXml(xml, { x: 0, y: 0 });
+    const [first] = useSceneStore.getState().selectedUIDs;
+    useSceneStore.getState().pasteEntitiesInPlace(xml);
+    const [second] = useSceneStore.getState().selectedUIDs;
+
+    const uids = useSceneStore.getState().scene.entities.map(e => e.editorEntityUID);
+    expect(first).not.toBe('src');
+    expect(second).not.toBe('src');
+    expect(second).not.toBe(first);
+    expect(new Set(uids).size).toBe(uids.length);
+    // The original keeps its refs.
+    const user = useSceneStore.getState().scene.entities.find(e => e.editorEntityUID === 'user')!;
+    expect(user.customData[0]).toMatchObject({ refEditorUID: 'src', value: '5' });
+  });
+
   it('keeps an internal ref when copying both entities across scenes', () => {
     loadAndReset(SCENE_1_XML);
     useSceneStore.getState().setSelection(['src', 'user']);

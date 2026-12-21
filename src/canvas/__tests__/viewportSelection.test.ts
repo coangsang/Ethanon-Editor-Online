@@ -763,7 +763,8 @@ describe('useViewportInteractions viewport selection', () => {
       expect(placed.entityName).toBe('s.ent');
       expect(placed.position.x).toBe(100);
       expect(placed.position.y).toBe(50);
-      expect(placed.editorEntityUID).not.toBe('src');
+      // The scene has no 'src', so the pasted entity keeps its UID (a cut then paste keeps refs to it).
+      expect(placed.editorEntityUID).toBe('src');
     });
 
     it('H5: Escape inside a text field or dialog keeps the held paste', () => {

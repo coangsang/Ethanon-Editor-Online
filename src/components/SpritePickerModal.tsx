@@ -23,7 +23,7 @@ export function SpritePickerModal({ isOpen, onClose, onSelect, currentSprite }: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="flex flex-col w-[600px] h-[80vh] max-h-[800px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl overflow-hidden">
+      <div role="dialog" aria-modal="true" className="flex flex-col w-[600px] h-[80vh] max-h-[800px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700 bg-gray-800/80">
           <h2 className="text-sm font-semibold text-gray-200 uppercase tracking-wider">Select Sprite</h2>
           <button

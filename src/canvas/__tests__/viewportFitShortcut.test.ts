@@ -386,4 +386,25 @@ describe('Viewport undo/redo keyboard shortcuts', () => {
     expect(redoSpy).toHaveBeenCalledTimes(1);
     expect(undoSpy).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['Ctrl+A', { key: 'a', ctrlKey: true }],
+    ['Cmd+A', { key: 'a', metaKey: true }],
+    ['Ctrl+A with Caps Lock', { key: 'A', ctrlKey: true }],
+  ])('%s does not highlight the page text', (_name, init) => {
+    expect(press(init).defaultPrevented).toBe(true);
+  });
+
+  it('leaves Ctrl+A to a text field, and plain A alone', () => {
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    try {
+      const event = new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    } finally {
+      input.remove();
+    }
+    expect(press({ key: 'a' }).defaultPrevented).toBe(false);
+  });
 });

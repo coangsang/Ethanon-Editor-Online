@@ -48,7 +48,7 @@ export function ExportPrefabModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden flex flex-col">
+      <div role="dialog" aria-modal="true" className="w-full max-w-md bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-800/50">
           <h3 className="text-sm font-semibold text-gray-200 flex items-center gap-2">

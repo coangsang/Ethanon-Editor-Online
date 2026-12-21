@@ -1144,7 +1144,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
 
     get().flushInspectorEdits();
     // commitPaste also ends a held paste, which would otherwise place a second copy on the next click.
-    commitPaste(cloneEntityTree(pastedEntities, get().scene.entities));
+    commitPaste(cloneEntityTree(pastedEntities, get().scene.entities, { keepUnusedUids: true }));
     return true;
   },
 

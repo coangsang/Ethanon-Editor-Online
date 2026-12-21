@@ -51,7 +51,7 @@ export function clonePastedEntitiesAt(
   const roots = getPastedRoots(entities);
   if (roots.length === 0) return null;
   const offset = getPasteOffset(roots[0].position, getRootsCenter(roots), target, snapToGrid, gridSize);
-  return cloneEntityTree(entities, existingEntities, { positionOffset: offset });
+  return cloneEntityTree(entities, existingEntities, { positionOffset: offset, keepUnusedUids: true });
 }
 
 /** A held paste cloned once, so following the cursor only shifts it. */

@@ -73,6 +73,8 @@ editor-only and are not saved to the scene.
   blocks that paste into an `.esc` file's `<EntitiesInScene>`. Pasted entities are centered at the
   pointer, or in the visible viewport when the pointer is outside it. `Ctrl`/`Cmd`+`X`
   cuts: it copies the selection the same way and deletes it, as one undo step.
+  A pasted entity keeps its editor UID when the scene does not already use it, so
+  references to an entity that was cut and pasted still resolve.
   `Ctrl`/`Cmd`+`Shift`+`V` pastes in place, at the copied coordinates, in either paste mode.
 - The Settings popover is capped to the window height and scrolls.
 - Inspector sprite cut fields are labelled Col (x) and Row (y).

@@ -14,7 +14,10 @@ const VIEWPORT_RECT = { left: 100, top: 50, width: 400, height: 200 } as DOMRect
 const CAMERA = { x: 10, y: 20, zoom: 2 };
 const VIEWPORT_CENTER = { x: 95, y: 40, z: 0 };
 
-function Harness({ isSelectionGestureActive }: { isSelectionGestureActive?: () => boolean } = {}) {
+function Harness({ isSelectionGestureActive, dialog = false }: {
+  isSelectionGestureActive?: () => boolean;
+  dialog?: boolean;
+} = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
   useEntityClipboard(containerRef, isSelectionGestureActive);
   return (
@@ -26,7 +29,7 @@ function Harness({ isSelectionGestureActive }: { isSelectionGestureActive?: () =
       <textarea />
       <select />
       <div contentEditable suppressContentEditableWarning tabIndex={0}><span>editable</span></div>
-      <div role="dialog" aria-modal="true"><button>Dialog</button></div>
+      {dialog && <div role="dialog" aria-modal="true"><p>Dialog text</p><button>Dialog</button></div>}
     </div>
   );
 }
@@ -142,7 +145,7 @@ describe('useEntityClipboard', () => {
     expect(entityCount()).toBe(1);
   });
 
-  it.each(['input', 'textarea', '[contenteditable] span', '[aria-modal] button'])(
+  it.each(['input', 'textarea', '[contenteditable] span'])(
     'ignores events from %s',
     selector => {
       const target = document.querySelector(selector)!;
@@ -152,6 +155,25 @@ describe('useEntityClipboard', () => {
       expect(entityCount()).toBe(1);
     },
   );
+
+  it('ignores cut and paste anywhere while a dialog is open, then handles them once it closes', () => {
+    cleanup();
+    const { rerender } = render(<Harness dialog />);
+    document.querySelector('canvas')!.parentElement!.getBoundingClientRect = () => VIEWPORT_RECT;
+
+    // Clicking a dialog's plain text leaves focus on the body.
+    for (const target of [document.body, document.querySelector('[aria-modal] p')!]) {
+      expect(fireClipboard('copy', target)).toEqual({ prevented: false, written: undefined });
+      expect(fireClipboard('cut', target)).toEqual({ prevented: false, written: undefined });
+      expect(fireClipboard('paste', target, ENTITY_XML).prevented).toBe(false);
+    }
+    expect(entityCount()).toBe(1);
+    expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+
+    rerender(<Harness />);
+    expect(fireClipboard('paste', document.body, ENTITY_XML).prevented).toBe(true);
+    expect(entityCount()).toBe(2);
+  });
 
   it('ignores events sent to the body while a text field has focus', () => {
     document.querySelector('input')!.focus();

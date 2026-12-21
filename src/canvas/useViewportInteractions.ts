@@ -1078,6 +1078,12 @@ export function useViewportInteractions({
         store.duplicateSelected();
         return;
       }
+      // Highlighting the page text would make the next Ctrl/Cmd+C copy that text, not the entities.
+      // (The Hierarchy handles Ctrl/Cmd+A itself, as select all entities, before this runs.)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "a" || e.key === "A")) {
+        e.preventDefault();
+        return;
+      }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
