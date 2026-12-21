@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { useViewportInteractions } from '../useViewportInteractions';
 import { useSceneStore } from '../../store/sceneStore';
+import { parseClipboardEntities } from '../../io/clipboardEntities';
 import type { ViewportRefs } from '../viewportTypes';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false }));
@@ -153,6 +154,7 @@ describe('useViewportInteractions viewport selection', () => {
       marqueeSelectMode: 'intersect',
       placingTemplate: null,
       placingPrefab: null,
+      placingClipboard: null,
       parallaxPreviewActive: false,
     });
 
@@ -643,6 +645,233 @@ describe('useViewportInteractions viewport selection', () => {
 
       expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
       expect(updateWorldTransform).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('H. Clipboard placement', () => {
+    const ENTITY_XML =
+      '<Entity id="1" editorEntityUID="a"><EntityName>a.ent</EntityName><Position x="1" y="2" z="0" angle="0" /><Entity><FileName>a.ent</FileName></Entity></Entity>';
+
+    beforeEach(() => {
+      useSceneStore.getState().loadScene('<Ethanon><EntitiesInScene></EntitiesInScene></Ethanon>');
+      useSceneStore.setState({
+        tool: 'select',
+        selectedUIDs: [],
+        camera: { x: 0, y: 0, zoom: 1 },
+        marqueeSelectMode: 'intersect',
+        placingTemplate: null,
+        placingPrefab: null,
+        placingClipboard: null,
+        parallaxPreviewActive: false,
+        snapToGrid: false,
+      });
+      useSceneStore.getState().setPlacingClipboard(parseClipboardEntities(ENTITY_XML)!);
+    });
+
+    it('H1: left click places clipboard entities at cursor once and ends placing', () => {
+      setupHook();
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 300, clientY: 120, bubbles: true }));
+
+      const state = useSceneStore.getState();
+      expect(state.scene.entities).toHaveLength(1);
+      expect(state.scene.entities[0].position).toEqual({ x: 300, y: 120, z: 0 });
+      expect(state.placingClipboard).toBeNull();
+    });
+
+    it('H2: right click cancels placingClipboard and prevents default', () => {
+      setupHook();
+      const ev = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(ev);
+
+      expect(useSceneStore.getState().placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
+    });
+
+    it('H3: Escape key cancels placingClipboard and prevents default when no selection gesture is active', () => {
+      setupHook();
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(ev);
+
+      expect(useSceneStore.getState().placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('H. Placing', () => {
+    it('H1: background press does not marquee', () => {
+      const result = setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', selectedUIDs: ['a'] });
+      pressBackground(500, 500);
+      expect(refs.isMarqueeRef.current).toBe(false);
+      moveMouse(600, 600, 1);
+      releaseMouse(600, 600);
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+      result.current.onViewportClick();
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['a']);
+    });
+
+    it('H2: entity press does not select', () => {
+      const result = setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', selectedUIDs: ['b'] });
+      pressEntity(result, 'a', 10, 10);
+      expect(refs.pendingEntityPressRef.current).toBeNull();
+      expect(refs.entityClickHandledRef.current).toBe(true);
+      releaseMouse(10, 10);
+      expect(useSceneStore.getState().selectedUIDs).toEqual(['b']);
+    });
+
+    it('H3: gizmo press does not drag', () => {
+      const result = setupHook();
+      refs.appRef.current = { view: canvas } as any;
+
+      useSceneStore.setState({ selectedUIDs: ['a'] });
+      result.current.onStartGizmoDrag(
+        { button: 0, global: { x: 10, y: 10 }, stopPropagation: vi.fn() } as any,
+        'free'
+      );
+      // Control: without placing, the same press starts a drag.
+      expect(refs.isDraggingEntityRef.current).toBe(true);
+      releaseMouse(10, 10);
+      refs.isDraggingEntityRef.current = false;
+
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      result.current.onStartGizmoDrag(
+        { button: 0, global: { x: 10, y: 10 }, stopPropagation: vi.fn() } as any,
+        'free'
+      );
+      expect(refs.isDraggingEntityRef.current).toBe(false);
+    });
+
+    it('H4: full clipboard placement keeps the placed selection', () => {
+      const result = setupHook();
+      const entities = parseClipboardEntities(
+        '<Entity id="1" editorEntityUID="src"><EntityName>s.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>s.ent</FileName></Entity></Entity>'
+      )!;
+      useSceneStore.setState({ placingClipboard: entities, snapToGrid: false, selectedUIDs: ['a'] });
+      const before = useSceneStore.getState().scene.entities.length;
+
+      pressBackground(100, 50);
+      releaseMouse(100, 50);
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+      result.current.onViewportClick();
+
+      const state = useSceneStore.getState();
+      expect(state.placingClipboard).toBeNull();
+      expect(state.scene.entities).toHaveLength(before + 1);
+      expect(state.selectedUIDs).toHaveLength(1);
+      const placed = state.scene.entities.find(e => e.editorEntityUID === state.selectedUIDs[0])!;
+      expect(placed.entityName).toBe('s.ent');
+      expect(placed.position.x).toBe(100);
+      expect(placed.position.y).toBe(50);
+      // The scene has no 'src', so the pasted entity keeps its UID (a cut then paste keeps refs to it).
+      expect(placed.editorEntityUID).toBe('src');
+    });
+
+    it('H5: Escape inside a text field or dialog keeps the held paste', () => {
+      setupHook();
+      const entities = parseClipboardEntities(
+        '<Entity id="1" editorEntityUID="src"><EntityName>s.ent</EntityName><Position x="0" y="0" z="0" angle="0" /><Entity><FileName>s.ent</FileName></Entity></Entity>'
+      )!;
+      useSceneStore.setState({ placingClipboard: entities });
+
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      const button = document.createElement('button');
+      modal.appendChild(button);
+      document.body.appendChild(modal);
+
+      try {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingClipboard).not.toBeNull();
+
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingClipboard).not.toBeNull();
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(useSceneStore.getState().placingClipboard).toBeNull();
+      } finally {
+        input.remove();
+        modal.remove();
+      }
+    });
+
+    it('H6: Escape ends template and prefab placing', () => {
+      setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(useSceneStore.getState().placingTemplate).toBeNull();
+
+      useSceneStore.setState({ placingPrefab: { name: 'p', entities: [] } });
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(useSceneStore.getState().placingPrefab).toBeNull();
+    });
+
+    it('H7: Escape inside an input keeps template placing', () => {
+      setupHook();
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      try {
+        useSceneStore.setState({ placingTemplate: 'x.ent' });
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(useSceneStore.getState().placingTemplate).toBe('x.ent');
+      } finally {
+        input.remove();
+      }
+    });
+
+    it('H8: right-click ends any placing', () => {
+      setupHook();
+      useSceneStore.setState({ placingTemplate: 'x.ent', placingPrefab: null, placingClipboard: null });
+      const ev = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+      canvas.dispatchEvent(ev);
+
+      const state = useSceneStore.getState();
+      expect(state.placingTemplate).toBeNull();
+      expect(state.placingPrefab).toBeNull();
+      expect(state.placingClipboard).toBeNull();
+      expect(ev.defaultPrevented).toBe(true);
+    });
+
+    it('H9: template click places at the click point', () => {
+      const addEntity = vi.fn();
+      const hook = renderHook(() =>
+        useViewportInteractions({
+          refs,
+          setCamera: vi.fn(),
+          addEntity,
+          updateWorldTransform: vi.fn() as any,
+          setParallaxOriginNormalized: vi.fn(),
+        })
+      );
+      unmountHook = hook.unmount;
+
+      useSceneStore.setState({ placingTemplate: 'x.ent' });
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+
+      expect(addEntity).toHaveBeenCalledTimes(1);
+      expect(addEntity).toHaveBeenCalledWith('x.ent', 100, 50);
+    });
+
+    it('H10: a click while not placing does nothing', () => {
+      const addEntity = vi.fn();
+      const hook = renderHook(() =>
+        useViewportInteractions({
+          refs,
+          setCamera: vi.fn(),
+          addEntity,
+          updateWorldTransform: vi.fn() as any,
+          setParallaxOriginNormalized: vi.fn(),
+        })
+      );
+      unmountHook = hook.unmount;
+
+      const before = useSceneStore.getState().scene.entities.length;
+      canvas.dispatchEvent(new MouseEvent('click', { button: 0, clientX: 100, clientY: 50, bubbles: true }));
+
+      expect(addEntity).not.toHaveBeenCalled();
+      expect(useSceneStore.getState().scene.entities).toHaveLength(before);
     });
   });
 });

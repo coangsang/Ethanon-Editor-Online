@@ -20,6 +20,14 @@ export type MarqueeSelectMode = 'intersect' | 'contain';
 export const MARQUEE_SELECT_MODES: readonly MarqueeSelectMode[] = ['intersect', 'contain'];
 
 /**
+ * How Ctrl/Cmd+V pastes entities: 'immediate' = added at once, centered at the pointer;
+ * 'place' = held as a preview under the cursor until one click places it.
+ */
+export type PasteMode = 'immediate' | 'place';
+
+export const PASTE_MODES: readonly PasteMode[] = ['immediate', 'place'];
+
+/**
  * A left-button press on an entity that is not yet resolved: releasing it
  * within the drag threshold is a click, moving past it starts a marquee.
  */

@@ -4,9 +4,10 @@ import { parseScene, parseEntityTemplate } from '../io/parseScene';
 import { parseTextureAtlas } from '../io/parseTextureAtlas';
 import { serializeScene } from '../io/serializeScene';
 import { serializePrefab } from '../io/serializePrefab';
+import { parseClipboardEntities, serializeClipboardEntities } from '../io/clipboardEntities';
 import { computeLocalFromWorld } from '../utils/transformMath';
 import { ensureEntExtension, entityHasFileNameTag, findEntitiesWithInvalidCollision } from '../utils/entityTemplate';
-import { instantiatePrefab, cloneEntityTree } from '../utils/prefabUtils';
+import { instantiatePrefab, cloneEntityTree, type CloneEntityTreeResult } from '../utils/prefabUtils';
 import { collectAffectedSubscriberUids, syncEntitiesCustomDataRefs } from '../utils/customDataRef';
 import {
   applyLocalTransformPatch,
@@ -44,7 +45,8 @@ import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
 import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
-import { MARQUEE_SELECT_MODES, type MarqueeSelectMode } from '../canvas/viewportTypes';
+import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
+import { clonePastedEntitiesAt, getPastedRoots } from '../utils/pastePlacement';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
 import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
 
@@ -87,6 +89,24 @@ const RECENT_PROJECTS_KEY = 'ethanon_editor_recent_projects';
 const CLEAN_SCENE_FILE_KEY = 'ethanon_clean_scene_file';
 const CLAMP_ZOOM_TO_SCENE_KEY = 'ethanon_clamp_zoom_to_scene';
 const MARQUEE_SELECT_MODE_KEY = 'ethanon_marquee_select_mode';
+const PASTE_MODE_KEY = 'ethanon_paste_mode';
+
+// Placing a template, a prefab, and a held paste exclude one another: starting or ending one spreads this.
+const NO_PLACING = { placingTemplate: null, placingPrefab: null, placingClipboard: null } as const;
+
+/** Whether a left click on the viewport places a template, prefab, or held paste. */
+export function isPlacing(state: Pick<SceneStore, 'placingTemplate' | 'placingPrefab' | 'placingClipboard'>): boolean {
+  return Boolean(state.placingTemplate || state.placingPrefab || state.placingClipboard);
+}
+
+function getPasteModeFromStorage(): PasteMode {
+  try {
+    const val = localStorage.getItem(PASTE_MODE_KEY);
+    return PASTE_MODES.find((mode) => mode === val) ?? 'immediate';
+  } catch {
+    return 'immediate';
+  }
+}
 
 function getMarqueeSelectModeFromStorage(): MarqueeSelectMode {
   try {
@@ -169,6 +189,8 @@ interface SceneStore {
   tool: 'select' | 'grab' | 'move' | 'rotate';
   placingTemplate: string | null;
   placingPrefab: { name: string; entities: EntityInstance[] } | null;
+  /** Pasted entities held under the cursor in 'place' paste mode; one click places them and ends placing. */
+  placingClipboard: EntityInstance[] | null;
   axisConstraint: 'free' | 'x' | 'y';
   showGrid: boolean;
   showCursorCoordinates: boolean;
@@ -188,6 +210,8 @@ interface SceneStore {
   fitSceneRequest: { nonce: number } | null;
   toggleClampZoomToScene: () => void;
   marqueeSelectMode: MarqueeSelectMode;
+  pasteMode: PasteMode;
+  setPasteMode: (mode: PasteMode) => void;
   setMarqueeSelectMode: (mode: MarqueeSelectMode) => void;
   fitViewToScene: () => void;
   parallaxOriginNormalized: { x: number; y: number };
@@ -215,12 +239,18 @@ interface SceneStore {
   updateEntity: (uid: string, patch: Partial<EntityInstance>) => void;
   updateWorldTransform: (patches: WorldTransformPatch[], preservePatchedTransforms?: boolean) => void;
   updateLocalTransform: (uid: string, patch: LocalTransformPatch) => void;
-  clipboard: EntityInstance[] | null;
   deleteEntity: (uid: string) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
-  copySelected: () => void;
-  pasteClipboard: () => void;
+  /** Returns the selected entities and their descendants as XML, or null when nothing is selected. */
+  copySelectedAsXml: () => string | null;
+  /**
+   * Adds the entities described by the XML, centering their roots on `target` (world coordinates).
+   * Returns false, leaving the scene untouched, when the XML holds none.
+   */
+  pasteEntitiesFromXml: (xml: string, target: { x: number; y: number }) => boolean;
+  /** Pastes at the coordinates in the XML, without snapping, whatever the paste mode. */
+  pasteEntitiesInPlace: (xml: string) => boolean;
   setParentEntities: (childUids: string[], parentUid: string | null) => void;
   selectEntity: (uid: string | null) => void;
   setSelection: (uids: string[]) => void;
@@ -239,6 +269,10 @@ interface SceneStore {
   setPlacingTemplate: (name: string | null) => void;
   setPlacingPrefab: (prefab: { name: string; entities: EntityInstance[] } | null) => void;
   instantiatePlacingPrefab: (x: number, y: number) => void;
+  setPlacingClipboard: (entities: EntityInstance[] | null) => void;
+  instantiatePlacingClipboard: (x: number, y: number) => void;
+  /** Ends placing a template, prefab, or held paste. */
+  clearPlacing: () => void;
   toggleGrid: () => void;
   toggleCursorCoordinates: () => void;
   setGridSize: (size: number) => void;
@@ -282,6 +316,17 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     set({ ...state, customRenderSettings: {} });
   };
 
+  /** Adds pasted entities as one undo step, selects their roots, and ends any placing. */
+  const commitPaste = ({ combinedEntities, newRootUids }: CloneEntityTreeResult) => {
+    const { scene, history, historyIndex } = get();
+    set({
+      scene: { ...scene, entities: combinedEntities },
+      selectedUIDs: newRootUids,
+      ...NO_PLACING,
+      ...pushHistorySnapshot(history, historyIndex, combinedEntities),
+    });
+  };
+
   return ({
   scene: DEFAULT_SCENE,
   selectedUIDs: [],
@@ -314,7 +359,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   tool: 'select',
   placingTemplate: null,
   placingPrefab: null,
-  clipboard: null,
+  placingClipboard: null,
   axisConstraint: 'free',
   showGrid: true,
   showCursorCoordinates: true,
@@ -360,6 +405,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   cleanSceneFile: getCleanSceneFileFromStorage(),
   clampZoomToScene: getClampZoomToSceneFromStorage(),
   marqueeSelectMode: getMarqueeSelectModeFromStorage(),
+  pasteMode: getPasteModeFromStorage(),
   fitSceneRequest: null,
   parallaxOriginNormalized: { x: 0.5, y: 0.5 },
   parallaxPreviewActive: false,
@@ -509,6 +555,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         pingSpriteRequest: null,
         placingTemplate: null,
         placingPrefab: null,
+        placingClipboard: null,
         tool: 'select',
         parallaxPreviewActive: false,
         parallaxOriginNormalized: { x: 0.5, y: 0.5 },
@@ -609,6 +656,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         projectStatus: 'ready',
         projectError: null,
         placingTemplate: null,
+        placingClipboard: null,
         tool: 'select',
         history: [{ entities: JSON.parse(JSON.stringify(scene.entities)) }],
         historyIndex: 0,
@@ -1062,33 +1110,42 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     });
   },
 
-  copySelected: () => {
+  copySelectedAsXml: () => {
     get().flushInspectorEdits();
     const { scene, selectedUIDs } = get();
-    if (selectedUIDs.length === 0) return;
+    if (selectedUIDs.length === 0) return null;
 
     const allTargetUIDs = getAllDescendantUIDs(scene.entities, new Set(selectedUIDs));
-    const copiedEntities = scene.entities.filter(e => allTargetUIDs.has(e.editorEntityUID));
-    if (copiedEntities.length === 0) return;
-
-    set({ clipboard: JSON.parse(JSON.stringify(copiedEntities)) });
+    return serializeClipboardEntities(scene.entities, allTargetUIDs);
   },
 
-  pasteClipboard: () => {
+  pasteEntitiesFromXml: (xml, target) => {
+    const pastedEntities = parseClipboardEntities(xml);
+    if (!pastedEntities) return false;
+
+    if (getPastedRoots(pastedEntities).length === 0) return false;
+
+    if (get().pasteMode === 'place') {
+      get().setPlacingClipboard(pastedEntities);
+      return true;
+    }
+
     get().flushInspectorEdits();
-    const { scene, clipboard, history, historyIndex } = get();
-    if (!clipboard || clipboard.length === 0) return;
+    const { scene, snapToGrid, gridSize } = get();
+    const placed = clonePastedEntitiesAt(pastedEntities, target, scene.entities, snapToGrid, gridSize);
+    if (!placed) return false;
+    commitPaste(placed);
+    return true;
+  },
 
-    const { combinedEntities, newRootUids } = cloneEntityTree(clipboard, scene.entities, {
-      positionOffset: { x: 16, y: 16 },
-    });
+  pasteEntitiesInPlace: (xml) => {
+    const pastedEntities = parseClipboardEntities(xml);
+    if (!pastedEntities || getPastedRoots(pastedEntities).length === 0) return false;
 
-    const hist = pushHistorySnapshot(history, historyIndex, combinedEntities);
-    set({
-      scene: { ...scene, entities: combinedEntities },
-      selectedUIDs: newRootUids,
-      ...hist,
-    });
+    get().flushInspectorEdits();
+    // commitPaste also ends a held paste, which would otherwise place a second copy on the next click.
+    commitPaste(cloneEntityTree(pastedEntities, get().scene.entities, { keepUnusedUids: true }));
+    return true;
   },
 
   setParentEntities: (childUidsOrIds, parentUidOrId) => {
@@ -1292,10 +1349,22 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     set({ templates, templateImageUrls: imageUrls, templateAtlases: atlases, projectSprites });
   },
 
-  setTool: (tool) => set({ tool, axisConstraint: 'free', placingTemplate: null, placingPrefab: null }),
+  setTool: (tool) => set({ tool, axisConstraint: 'free', ...NO_PLACING }),
   setAxisConstraint: (c) => set({ axisConstraint: c }),
-  setPlacingTemplate: (name) => set({ placingTemplate: name, placingPrefab: null }),
-  setPlacingPrefab: (prefab) => set({ placingPrefab: prefab, placingTemplate: null, tool: 'select' }),
+  setPlacingTemplate: (name) => set({ ...NO_PLACING, placingTemplate: name }),
+  setPlacingPrefab: (prefab) => set({ ...NO_PLACING, placingPrefab: prefab, tool: 'select' }),
+  setPlacingClipboard: (entities) => set(entities
+    ? { ...NO_PLACING, placingClipboard: entities, tool: 'select' }
+    : { placingClipboard: null }),
+  clearPlacing: () => set(NO_PLACING),
+  /** Places the held paste once, centered at (x, y), then ends placing. */
+  instantiatePlacingClipboard: (x, y) => {
+    get().flushInspectorEdits();
+    const { scene, placingClipboard, snapToGrid, gridSize } = get();
+    if (!placingClipboard) return;
+    const placed = clonePastedEntitiesAt(placingClipboard, { x, y }, scene.entities, snapToGrid, gridSize);
+    if (placed) commitPaste(placed);
+  },
   instantiatePlacingPrefab: (x, y) => {
     get().flushInspectorEdits();
     const { scene, placingPrefab, history, historyIndex, snapToGrid, gridSize } = get();
@@ -1354,6 +1423,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       // ignore
     }
     set({ marqueeSelectMode: mode });
+  },
+  setPasteMode: (mode) => {
+    try {
+      localStorage.setItem(PASTE_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+    set({ pasteMode: mode });
   },
   fitViewToScene: () => {
     set(state => ({

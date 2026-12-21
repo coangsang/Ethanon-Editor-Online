@@ -54,7 +54,7 @@ function renderHierarchy() {
 }
 
 describe('HierarchyPanel interactions', () => {
-  it('handles duplicate and paste shortcuts once without bubbling to window', () => {
+  it('handles the duplicate shortcut once without bubbling to window', () => {
     const { panel } = renderHierarchy();
     const windowKeyDown = vi.fn();
     window.addEventListener('keydown', windowKeyDown);
@@ -64,15 +64,17 @@ describe('HierarchyPanel interactions', () => {
     expect(useSceneStore.getState().scene.entities).toHaveLength(6);
     expect(windowKeyDown).not.toHaveBeenCalled();
 
-    act(() => {
-      useSceneStore.getState().selectEntity('parent');
-      useSceneStore.getState().copySelected();
-    });
-    fireEvent.keyDown(panel, { key: 'v', ctrlKey: true });
-    expect(useSceneStore.getState().scene.entities).toHaveLength(9);
-    expect(windowKeyDown).not.toHaveBeenCalled();
-
     window.removeEventListener('keydown', windowKeyDown);
+  });
+
+  it('leaves copy and paste keys unhandled so the browser fires clipboard events', () => {
+    const { panel } = renderHierarchy();
+    act(() => useSceneStore.getState().selectEntity('parent'));
+
+    // fireEvent returns false when a handler called preventDefault.
+    expect(fireEvent.keyDown(panel, { key: 'c', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(panel, { key: 'v', ctrlKey: true })).toBe(true);
+    expect(useSceneStore.getState().scene.entities).toHaveLength(3);
   });
 
   it('does not capture editor shortcuts while the search input owns focus', () => {

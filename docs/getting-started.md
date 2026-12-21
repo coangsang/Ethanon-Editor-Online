@@ -40,11 +40,19 @@ If there are no `.esc` files, no scene is active; use **Save As** to create one 
 
 - **Hierarchy** shows entities and parent-child relationships. Click an entity here or in the **Viewport** to select it; use **Inspector** to edit its exact values and entity data. The **Scene** tab beside Inspector edits scene-level properties.
 - To select multiple entities, `Shift`-click a range in **Hierarchy**, or `Ctrl`/`Cmd`-click individual rows to toggle them. In the **Viewport**, `Ctrl`/`Cmd`/`Shift`-click toggles one entity and `Alt`-click removes it from the selection. Drag to draw a selection box: hold `Ctrl`/`Cmd`/`Shift` to add to the selection or `Alt` to subtract from it. With the rotate tool, a plain drag that starts on an entity rotates instead. `Escape` cancels the box. **Settings** > **Marquee Selection** chooses whether the box selects entities it touches or only those fully inside it.
-- **Project** provides **Scenes**, **Entities**, **Sprites**, and **Prefabs** tabs. Select an entity template in **Entities**, then click in the viewport to place it.
+- **Project** provides **Scenes**, **Entities**, **Sprites**, and **Prefabs** tabs. Select an entity template in **Entities**, then click in the viewport to place it. Right-click or `Escape` cancels placing.
 - In the **Viewport**, scroll to zoom around the pointer. Drag with the middle mouse button to pan, or press `Q` and drag with the left button. Press `S` to select, `W` to move, or `E` to rotate. The same tools are available in the toolbar.
 - Use **Settings** to show the grid (`G` toggles it), enable **Snap to Grid**, choose the snap step, and toggle the live scene-coordinate readout beside the viewport cursor. When snapping is enabled, the readout shows the nearest grid point. The toolbar also has a **Snap** toggle.
 
-Use `Ctrl+Z` and `Ctrl+Y` on Windows/Linux, or `Cmd+Z` and `Cmd+Y` on macOS, to undo and redo entity edits. The same platform modifier with `D`, `C`, and `V` duplicates, copies, and pastes the selection; `Delete` or `Backspace` removes it. Editor shortcuts do not run while focus is in a text input or textarea. They may still run while a dropdown is focused; this input-handling issue remains unresolved. Panel sizes and collapsed states are stored locally in the current browser profile.
+Undo and redo with `Ctrl+Z` and `Ctrl+Y` or `Ctrl+Shift+Z` (`Cmd` on macOS). With the same modifier, `D` duplicates, `C` copies, `X` cuts, and `V` pastes the selection; `Delete` or `Backspace` removes it.
+
+- Copied entities and their children go to the system clipboard as `<Entity>` XML. They paste into another scene, tab, or window, and to or from an `.esc` file's `<EntitiesInScene>`. Templates and images are not copied; the target project needs the same `.ent` files.
+- Pasted entities land at the pointer, or in the middle of the viewport. `Ctrl+Shift+V` pastes them at the copied coordinates. Cutting and pasting keeps references to them.
+- With **Settings** > **Paste Mode** > **Place with cursor**, pasted entities follow the cursor until you click; right-click or `Escape` cancels.
+
+Editor shortcuts do not run while focus is in a text input or textarea. They may still run while a dropdown is focused; this input-handling issue remains unresolved.
+
+Panel sizes and collapsed states are stored locally in the current browser profile.
 
 ## Save the scene
 

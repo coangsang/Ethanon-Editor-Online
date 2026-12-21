@@ -278,8 +278,6 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
   const setParentEntities = useSceneStore(s => s.setParentEntities);
   const addEmptyEntity = useSceneStore(s => s.addEmptyEntity);
   const duplicateSelected = useSceneStore(s => s.duplicateSelected);
-  const copySelected = useSceneStore(s => s.copySelected);
-  const pasteClipboard = useSceneStore(s => s.pasteClipboard);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const handledScrollNonceRef = useRef<number | null>(null);
@@ -536,14 +534,6 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
       e.preventDefault();
       e.stopPropagation();
       duplicateSelected();
-    } else if (isCtrl && (e.key === 'c' || e.key === 'C')) {
-      e.preventDefault();
-      e.stopPropagation();
-      copySelected();
-    } else if (isCtrl && (e.key === 'v' || e.key === 'V')) {
-      e.preventDefault();
-      e.stopPropagation();
-      pasteClipboard();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       selectEntity(null);
@@ -587,7 +577,7 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
       }
       scrollHierarchyToEntity(nextEntity.editorEntityUID);
     }
-  }, [flatEntities, selectionAnchorUid, selectionCaretUid, selectedUIDs, selectEntity, setSelection, scrollHierarchyToEntity, duplicateSelected, copySelected, pasteClipboard]);
+  }, [flatEntities, selectionAnchorUid, selectionCaretUid, selectedUIDs, selectEntity, setSelection, scrollHierarchyToEntity, duplicateSelected]);
 
   const handleFocusEntity = useCallback((uid: string) => {
     focusEntity(uid);

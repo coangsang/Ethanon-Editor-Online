@@ -23,7 +23,7 @@ Version `0.1.0` is intended as an experimental desktop release for Windows x64, 
 - Open an Ethanon project folder and browse scenes, entity templates, sprites, and prefabs.
 - Read and write `.esc` scene files and `.prf` prefab files.
 - Render and navigate scenes through a PixiJS viewport.
-- Select, move, rotate, duplicate, copy, paste, and delete entities.
+- Select, move, rotate, duplicate, cut, copy, paste, and delete entities; copied entities go to the system clipboard as scene XML.
 - Edit entity properties, scene properties, hierarchy, and local transforms.
 - Use grid display and transform snapping.
 - Undo and redo entity edits.
@@ -85,9 +85,10 @@ The editor asks for read/write access to the selected folder. It does not create
 | `E` | Rotate tool |
 | `G` | Toggle the grid |
 | `Ctrl/Cmd+Z` | Undo |
-| `Ctrl/Cmd+Y` | Redo |
+| `Ctrl/Cmd+Y` or `Ctrl/Cmd+Shift+Z` | Redo |
 | `Ctrl/Cmd+D` | Duplicate selection |
-| `Ctrl/Cmd+C` / `Ctrl/Cmd+V` | Copy/paste selection |
+| `Ctrl/Cmd+X` / `Ctrl/Cmd+C` / `Ctrl/Cmd+V` | Cut/copy/paste selection |
+| `Ctrl/Cmd+Shift+V` | Paste at the copied coordinates |
 | `Delete` or `Backspace` | Delete selection |
 
 Editor shortcuts are ignored while focus is in a text input or textarea. See [Getting started](docs/getting-started.md#edit-the-scene) for selection gestures and other editing steps.

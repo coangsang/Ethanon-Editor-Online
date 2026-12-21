@@ -1,10 +1,15 @@
 import type { EntityInstance } from '../types';
 import { cascadeWorldTransforms, normalizeHierarchy } from './sceneHierarchy';
-import { syncEntitiesCustomDataRefs } from './customDataRef';
+import { collectAffectedSubscriberUids, syncEntitiesCustomDataRefs } from './customDataRef';
 
 export interface CloneEntityTreeOptions {
   positionOffset?: { x: number; y: number };
   overrideRootPosition?: { x: number; y: number };
+  /**
+   * Keeps each UID the existing entities do not use, so a cut then pasted entity stays the target
+   * of refs to it. A UID already in use still gets a new one.
+   */
+  keepUnusedUids?: boolean;
 }
 
 export interface CloneEntityTreeResult {
@@ -28,12 +33,13 @@ export function cloneEntityTree(
 
   // 1. Build UID remapping map
   const uidMap = new Map<string, string>();
+  const existingUidSet = new Set(existingEntities.map(e => e.editorEntityUID));
   entitiesToClone.forEach(e => {
-    uidMap.set(e.editorEntityUID, crypto.randomUUID());
+    const keep = options?.keepUnusedUids && !existingUidSet.has(e.editorEntityUID);
+    uidMap.set(e.editorEntityUID, keep ? e.editorEntityUID : crypto.randomUUID());
   });
 
   const clonedUidSet = new Set(entitiesToClone.map(e => e.editorEntityUID));
-  const existingUidSet = new Set(existingEntities.map(e => e.editorEntityUID));
 
   const newEntities: EntityInstance[] = [];
   const newRootUids: string[] = [];
@@ -115,7 +121,8 @@ export function cloneEntityTree(
   combined = normalizeHierarchy(combined);
 
   const newEntityUids = new Set(newEntities.map(e => e.editorEntityUID));
-  combined = syncEntitiesCustomDataRefs(combined, newEntityUids);
+  // Existing entities may reference a kept UID; their values follow the clone (its id is new).
+  combined = syncEntitiesCustomDataRefs(combined, collectAffectedSubscriberUids(combined, newEntityUids));
   const syncedNewEntities = combined.filter(e => newEntityUids.has(e.editorEntityUID));
 
   return { combinedEntities: combined, newRootUids, newClonedEntities: syncedNewEntities };

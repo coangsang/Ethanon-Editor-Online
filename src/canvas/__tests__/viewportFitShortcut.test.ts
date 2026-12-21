@@ -330,3 +330,81 @@ describe('Viewport Fit Scene keyboard shortcut', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 });
+
+describe('Viewport undo/redo keyboard shortcuts', () => {
+  let undoSpy: Mock<() => void>;
+  let redoSpy: Mock<() => void>;
+  let original: { undo: () => void; redo: () => void };
+  let unmountHook: (() => void) | null = null;
+
+  beforeEach(() => {
+    const { undo, redo } = useSceneStore.getState();
+    original = { undo, redo };
+    undoSpy = vi.fn();
+    redoSpy = vi.fn();
+    useSceneStore.setState({ undo: undoSpy, redo: redoSpy });
+    const result = renderHook(() =>
+      useViewportInteractions({
+        refs: createMockRefs(),
+        setCamera: vi.fn(),
+        addEntity: vi.fn(),
+        updateWorldTransform: vi.fn(),
+        setParallaxOriginNormalized: vi.fn(),
+      })
+    );
+    unmountHook = result.unmount;
+  });
+
+  afterEach(() => {
+    unmountHook?.();
+    unmountHook = null;
+    useSceneStore.setState(original);
+  });
+
+  function press(init: KeyboardEventInit) {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    window.dispatchEvent(event);
+    return event;
+  }
+
+  it.each([
+    ['Ctrl+Z', { key: 'z', ctrlKey: true }],
+    ['Cmd+Z', { key: 'z', metaKey: true }],
+    ['Ctrl+Z with Caps Lock', { key: 'Z', ctrlKey: true }],
+  ])('%s undoes', (_name, init) => {
+    expect(press(init).defaultPrevented).toBe(true);
+    expect(undoSpy).toHaveBeenCalledTimes(1);
+    expect(redoSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl+Y', { key: 'y', ctrlKey: true }],
+    ['Ctrl+Shift+Z', { key: 'Z', ctrlKey: true, shiftKey: true }],
+    ['Cmd+Shift+Z', { key: 'z', metaKey: true, shiftKey: true }],
+  ])('%s redoes', (_name, init) => {
+    expect(press(init).defaultPrevented).toBe(true);
+    expect(redoSpy).toHaveBeenCalledTimes(1);
+    expect(undoSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl+A', { key: 'a', ctrlKey: true }],
+    ['Cmd+A', { key: 'a', metaKey: true }],
+    ['Ctrl+A with Caps Lock', { key: 'A', ctrlKey: true }],
+  ])('%s does not highlight the page text', (_name, init) => {
+    expect(press(init).defaultPrevented).toBe(true);
+  });
+
+  it('leaves Ctrl+A to a text field, and plain A alone', () => {
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    try {
+      const event = new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    } finally {
+      input.remove();
+    }
+    expect(press({ key: 'a' }).defaultPrevented).toBe(false);
+  });
+});

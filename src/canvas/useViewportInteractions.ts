@@ -1,7 +1,7 @@
 /* eslint react-hooks/immutability: off, react-hooks/preserve-manual-memoization: off */
 import { useCallback, useEffect } from "react";
 import * as PIXI from "pixi.js";
-import { useSceneStore } from "../store/sceneStore";
+import { isPlacing, useSceneStore } from "../store/sceneStore";
 import {
   getAllDescendantUIDs,
   type WorldTransformPatch,
@@ -90,6 +90,28 @@ function cancelPreparedRotation(refs: ViewportRefs) {
   refs.rotateStartDataRef.current.clear();
   refs.dragStartVerticesRef.current.clear();
   refs.dragStartBoundsRef.current.clear();
+}
+
+// Text fields and dialogs own their Escape key.
+const ESCAPE_OWNER_SELECTOR =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"]';
+
+/** Placing a template, prefab, or held paste: a left press only places, it never selects. */
+function isPlacingNow(): boolean {
+  return isPlacing(useSceneStore.getState());
+}
+
+/**
+ * A mouse gesture that has not changed the selection yet, or is moving it.
+ * Editing the selection meanwhile (Delete, cut, paste) would act on what the gesture is about to replace.
+ */
+export function hasSelectionGestureInProgress(refs: ViewportRefs): boolean {
+  return Boolean(
+    refs.isDraggingEntityRef.current ||
+    refs.isRotatingRef.current ||
+    refs.isMarqueeRef.current ||
+    refs.pendingEntityPressRef.current,
+  );
 }
 
 /**
@@ -242,6 +264,8 @@ export function useViewportInteractions({
       if (e.button !== 0) return;
       e.stopPropagation();
       refs.entityClickHandledRef.current = true;
+      // The click places; it must not also drag the selection.
+      if (isPlacingNow()) return;
 
       const store = useSceneStore.getState();
       const { camera } = store;
@@ -258,6 +282,11 @@ export function useViewportInteractions({
   const onEntityPointerDown = useCallback(
     (capturedUID: string, e: PIXI.FederatedPointerEvent) => {
       if (e.button !== 0) return;
+      if (isPlacingNow()) {
+        // The click places; flagging it keeps onViewportClick from clearing the placed selection.
+        refs.entityClickHandledRef.current = true;
+        return;
+      }
       useSceneStore.getState().flushInspectorEdits();
       const store = useSceneStore.getState();
       const { tool, camera, selectedUIDs } = store;
@@ -418,6 +447,12 @@ export function useViewportInteractions({
           return;
         }
 
+        if (isPlacingNow()) {
+          // The click places (see onClick): no marquee, and onViewportClick keeps the placed selection.
+          refs.entityClickHandledRef.current = true;
+          return;
+        }
+
         // entityClickHandledRef is set synchronously by Pixi sprite pointerdown
         // which fires before this native listener
         if (
@@ -439,8 +474,7 @@ export function useViewportInteractions({
 
     const onMouseMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
-      const { camera, placingTemplate, placingPrefab } =
-        useSceneStore.getState();
+      const { camera } = useSceneStore.getState();
       const world = screenToWorld(
         e.clientX - rect.left,
         e.clientY - rect.top,
@@ -453,7 +487,7 @@ export function useViewportInteractions({
         e.clientY <= rect.bottom;
       refs.placePreviewMouseRef.current = { x: world.x, y: world.y, isOver };
 
-      if (placingTemplate || placingPrefab) {
+      if (isPlacingNow()) {
         refs.updatePlacePreviewRef.current(world.x, world.y, isOver);
       }
 
@@ -661,11 +695,9 @@ export function useViewportInteractions({
       // macOS reports Ctrl+left-click as a context menu; it is a selection
       // modifier here, so keep the browser menu from opening over the canvas.
       if (e.ctrlKey && e.button === 0) e.preventDefault();
-      const store = useSceneStore.getState();
-      if (store.placingTemplate || store.placingPrefab) {
+      if (isPlacingNow()) {
         e.preventDefault();
-        store.setPlacingTemplate(null);
-        store.setPlacingPrefab(null);
+        useSceneStore.getState().clearPlacing();
       }
     };
 
@@ -803,35 +835,21 @@ export function useViewportInteractions({
     };
 
     const onClick = (e: MouseEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !isPlacingNow()) return;
       const {
         placingTemplate,
         placingPrefab,
+        placingClipboard,
         camera,
         instantiatePlacingPrefab,
+        instantiatePlacingClipboard,
       } = useSceneStore.getState();
+      const rect = canvas.getBoundingClientRect();
+      const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camera);
 
-      if (placingPrefab) {
-        const rect = canvas.getBoundingClientRect();
-        const world = screenToWorld(
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          camera,
-        );
-        instantiatePlacingPrefab(world.x, world.y);
-        return;
-      }
-
-      if (placingTemplate) {
-        const rect = canvas.getBoundingClientRect();
-        const world = screenToWorld(
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          camera,
-        );
-        addEntity(placingTemplate, world.x, world.y);
-        return;
-      }
+      if (placingClipboard) instantiatePlacingClipboard(world.x, world.y);
+      else if (placingPrefab) instantiatePlacingPrefab(world.x, world.y);
+      else if (placingTemplate) addEntity(placingTemplate, world.x, world.y);
     };
 
     // Capture phase on window runs before Pixi's canvas listeners, so these
@@ -843,8 +861,16 @@ export function useViewportInteractions({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && cancelSelectionGesture(refs)) {
+      if (e.key !== "Escape") return;
+      if (cancelSelectionGesture(refs)) {
         e.preventDefault();
+        return;
+      }
+      // Esc there cancels an edit or closes the dialog; it must not end placing too.
+      if (e.target instanceof Element && e.target.closest(ESCAPE_OWNER_SELECTOR)) return;
+      if (isPlacingNow()) {
+        e.preventDefault();
+        useSceneStore.getState().clearPlacing();
       }
     };
 
@@ -1029,21 +1055,17 @@ export function useViewportInteractions({
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        if (
-          refs.isDraggingEntityRef.current ||
-          refs.isRotatingRef.current ||
-          refs.isMarqueeRef.current ||
-          refs.pendingEntityPressRef.current ||
-          store.selectedUIDs.length === 0
-        ) {
+        if (hasSelectionGestureInProgress(refs) || store.selectedUIDs.length === 0) {
           return;
         }
         store.deleteSelected();
         return;
       }
+      // Shift, not the key's case, decides redo: Caps Lock also reports "Z".
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
-        store.undo();
+        if (e.shiftKey) store.redo();
+        else store.undo();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) {
@@ -1056,14 +1078,10 @@ export function useViewportInteractions({
         store.duplicateSelected();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C")) {
+      // Highlighting the page text would make the next Ctrl/Cmd+C copy that text, not the entities.
+      // (The Hierarchy handles Ctrl/Cmd+A itself, as select all entities, before this runs.)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "a" || e.key === "A")) {
         e.preventDefault();
-        store.copySelected();
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V")) {
-        e.preventDefault();
-        store.pasteClipboard();
         return;
       }
 

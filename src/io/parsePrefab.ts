@@ -5,7 +5,7 @@ import { extractCustomDataRefMetadata, hasInlineTemplateData, parseInlineTemplat
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' });
 
-type RawPrefabEntity = {
+export type RawPrefabEntity = {
   id?: string | number;
   EntityName?: string;
   editorEntityName?: string;
@@ -95,20 +95,12 @@ function parseCustomData(entityData: Record<string, unknown> | Array<Record<stri
   });
 }
 
-export function parsePrefab(xmlString: string): EntityInstance[] {
-  const doc = parser.parse(xmlString);
-  const root = doc.Ethanon;
-  if (!root) {
-    throw new Error('Invalid Prefab XML: Missing <Ethanon> root node.');
-  }
-
-  const rawEntities = root.Entity ?? [];
-  const list = Array.isArray(rawEntities) ? rawEntities : [rawEntities];
-
+/** Converts raw `<Entity>` nodes as written, without resolving or normalizing the hierarchy. */
+export function parsePrefabEntities(list: RawPrefabEntity[]): EntityInstance[] {
   const usedUIDs = new Set<string>();
   const entities: EntityInstance[] = [];
 
-  list.forEach((e: RawPrefabEntity, idx: number) => {
+  list.forEach((e, idx) => {
     const entityName = String(e.EntityName ?? '');
     const editorEntityName = String(e.editorEntityName ?? entityName);
     const nestedEntity = firstNestedEntity(e.Entity);
@@ -158,5 +150,18 @@ export function parsePrefab(xmlString: string): EntityInstance[] {
     });
   });
 
-  return normalizeHierarchy(entities);
+  return entities;
+}
+
+export function parsePrefab(xmlString: string): EntityInstance[] {
+  const doc = parser.parse(xmlString);
+  const root = doc.Ethanon;
+  if (!root) {
+    throw new Error('Invalid Prefab XML: Missing <Ethanon> root node.');
+  }
+
+  const rawEntities = root.Entity ?? [];
+  const list = Array.isArray(rawEntities) ? rawEntities : [rawEntities];
+
+  return normalizeHierarchy(parsePrefabEntities(list));
 }

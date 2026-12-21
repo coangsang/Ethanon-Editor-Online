@@ -5,9 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Character (monster) preview and multi-select in the viewport. No scene or prefab
-format changes: every character display setting and the marquee selection mode are
-editor-only and are not saved to the scene.
+Character (monster) preview, multi-select in the viewport, and copy and paste through
+the system clipboard. No scene or prefab format changes: every character display
+setting, the marquee selection mode, and the paste mode are editor-only and are not
+saved to the scene.
 
 ### Added
 
@@ -56,19 +57,37 @@ editor-only and are not saved to the scene.
     click. A plain drag with the Rotate tool still rotates, starting after that
     threshold.
   - Escape or switching away from the window cancels a pending press or marquee.
+- **Clipboard**
+  - `Ctrl`/`Cmd`+`X` cuts the selection and its children, as one undo step. Pasting
+    them back keeps references to them working.
+  - `Ctrl`/`Cmd`+`Shift`+`V` pastes at the copied coordinates.
 - **Settings**
   - Selection > Marquee Selection: Touch (default) selects every entity the box
     overlaps; Fully inside selects only entities enclosed by the box. Applies to
     replace, add, and subtract marquees and is remembered in the browser.
+  - Clipboard > Paste Mode: At pointer (default) adds pasted entities at once;
+    Place with cursor shows them as a preview under the cursor; one left click places
+    them and ends the preview, and right-click or `Escape` cancels it. Remembered in
+    the browser.
 
 ### Changed
 
+- Copy and paste use the system clipboard as `<Entity>` XML, so entities paste into
+  another scene, tab, or window, and to or from an `.esc` file's `<EntitiesInScene>`.
+- Pasted entities are centered at the pointer, or in the viewport when the pointer is
+  outside it, instead of 16 px from the original.
+- `Escape` cancels placing a template or prefab, as right-click does.
+- `Ctrl`/`Cmd`+`A` outside the Hierarchy and text fields does nothing; it used to
+  highlight the page text.
 - The Settings popover is capped to the window height and scrolls.
-
 - Inspector sprite cut fields are labelled Col (x) and Row (y).
 
 ### Fixed
 
+- `Ctrl`/`Cmd`+`Shift`+`Z` redoes, like `Ctrl`/`Cmd`+`Y`; it used to undo.
+- Clicking to place a template or prefab no longer also selects or drags the entity
+  under the cursor, or starts a marquee.
+- Paste no longer adds entities behind an open dialog.
 - Releasing the mouse outside the viewport no longer swallows the next click.
 - Collision data parsing no longer hangs on an unterminated quoted value that
   contains many backslashes (exponential regex backtracking). Valid values parse
