@@ -203,10 +203,11 @@ jobs:
         run: |
           set -euo pipefail
           bundle_root="src-tauri/target/${{ matrix.target }}/release/bundle"
-          mapfile -t appimages < <(find "$bundle_root" -type f -name '*.AppImage')
-          mapfile -t debs < <(find "$bundle_root" -type f -name '*.deb')
-          [[ ${#appimages[@]} -eq 1 ]] || { echo "Expected one AppImage." >&2; exit 1; }
-          [[ ${#debs[@]} -eq 1 ]] || { echo "Expected one deb package." >&2; exit 1; }
+          # Tauri 2.13+ leaves its linuxdeploy tool AppImages in bundle/appimage/tools, so only the top level is searched.
+          mapfile -t appimages < <(find "$bundle_root/appimage" -maxdepth 1 -type f -name '*.AppImage')
+          mapfile -t debs < <(find "$bundle_root/deb" -maxdepth 1 -type f -name '*.deb')
+          [[ ${#appimages[@]} -eq 1 ]] || { echo "Expected one AppImage, found ${#appimages[@]}: ${appimages[*]}" >&2; exit 1; }
+          [[ ${#debs[@]} -eq 1 ]] || { echo "Expected one deb package, found ${#debs[@]}: ${debs[*]}" >&2; exit 1; }
 
           verify_notices() {
             local root="$1"

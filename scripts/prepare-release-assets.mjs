@@ -12,13 +12,17 @@ if (!bundleRoot || !tag || !platform || !architecture || !extensionList) {
 const extensions = extensionList.split(',').map((value) => value.trim()).filter(Boolean);
 const outputDirectory = path.resolve('release-assets');
 
-async function walk(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
+// Tauri writes each package directly into bundle/<type>/. Deeper folders hold intermediate
+// files, such as the linuxdeploy tool AppImages that Tauri 2.13 leaves in bundle/appimage/tools.
+async function listPackages(directory) {
+  const typeDirectories = await readdir(directory, { withFileTypes: true });
   const files = [];
-  for (const entry of entries) {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...(await walk(entryPath)));
-    else if (entry.isFile()) files.push(entryPath);
+  for (const typeDirectory of typeDirectories) {
+    if (!typeDirectory.isDirectory()) continue;
+    const typePath = path.join(directory, typeDirectory.name);
+    for (const entry of await readdir(typePath, { withFileTypes: true })) {
+      if (entry.isFile()) files.push(path.join(typePath, entry.name));
+    }
   }
   return files;
 }
@@ -26,7 +30,7 @@ async function walk(directory) {
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
 
-const bundleFiles = await walk(path.resolve(bundleRoot));
+const bundleFiles = await listPackages(path.resolve(bundleRoot));
 for (const extension of extensions) {
   const matches = bundleFiles.filter((file) => file.toLowerCase().endsWith(extension.toLowerCase()));
   if (matches.length !== 1) {
