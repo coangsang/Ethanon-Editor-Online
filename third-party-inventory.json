@@ -1574,7 +1574,7 @@
     ]
   },
   {
-    "id": "cargo:serde_core@1.0.229",
+    "id": "cargo:serde_core@1.0.230",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1602,7 +1602,7 @@
     ]
   },
   {
-    "id": "cargo:serde_derive@1.0.229",
+    "id": "cargo:serde_derive@1.0.230",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -1700,7 +1700,7 @@
     ]
   },
   {
-    "id": "cargo:serde@1.0.229",
+    "id": "cargo:serde@1.0.230",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2460,20 +2460,6 @@
     ]
   },
   {
-    "id": "cargo:windows_x86_64_msvc@0.52.6",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
     "id": "cargo:windows-collections@0.3.2",
     "license": "MIT OR Apache-2.0",
     "files": [
@@ -2600,35 +2586,7 @@
     ]
   },
   {
-    "id": "cargo:windows-sys@0.59.0",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
     "id": "cargo:windows-sys@0.61.2",
-    "license": "MIT OR Apache-2.0",
-    "files": [
-      {
-        "name": "license-apache-2.0",
-        "sha256": "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488"
-      },
-      {
-        "name": "license-mit",
-        "sha256": "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      }
-    ]
-  },
-  {
-    "id": "cargo:windows-targets@0.52.6",
     "license": "MIT OR Apache-2.0",
     "files": [
       {
@@ -2812,7 +2770,7 @@
     ]
   },
   {
-    "id": "npm:@tanstack/react-virtual@3.14.33",
+    "id": "npm:@tanstack/react-virtual@3.14.34",
     "license": "MIT",
     "files": [
       {
@@ -2822,7 +2780,7 @@
     ]
   },
   {
-    "id": "npm:@tanstack/virtual-core@3.19.18",
+    "id": "npm:@tanstack/virtual-core@3.20.0",
     "license": "MIT",
     "files": [
       {
@@ -2962,7 +2920,7 @@
     ]
   },
   {
-    "id": "npm:lucide-react@1.89.0",
+    "id": "npm:lucide-react@1.90.0",
     "license": "ISC",
     "files": [
       {
@@ -3073,12 +3031,12 @@
   },
   {
     "id": "lock:pnpm-lock.yaml",
-    "license": "sha256:7d58c08742f0408652ed7516331322a7ff33e80dc941e880f65b26c2848f4e54",
+    "license": "sha256:aabbba14f87864d91abf0e0aa9c0950b45233336e1a3ce1deea2d9e7b2e9cb0b",
     "files": []
   },
   {
     "id": "lock:src-tauri/Cargo.lock",
-    "license": "sha256:101fa7561c204c7765bc6cca6ae7a1dd8a3c56931c6bf981467e43c6e8ce3743",
+    "license": "sha256:a6087ab020a067fd31794b3d80d613f2b81970ffc1aca84567d436b3adb988cc",
     "files": []
   }
 ]
