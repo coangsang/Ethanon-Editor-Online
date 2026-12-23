@@ -32,11 +32,11 @@ describe('Empty Entity Creation and Serialization', () => {
 
     const empty = entities.find(e => e.id === 2);
     expect(empty).toBeDefined();
-    expect(empty?.entityName).toBe('');
-    expect(empty?.editorEntityName).toBe('Empty Entity');
+    expect(empty?.entityName).toBe('New Entity');
+    expect(empty?.editorEntityName).toBe('New Entity');
     expect(empty?.editorParentEntity).toBeUndefined();
     expect(empty?.inlineEntityData).toEqual({
-      shape: 1,
+      shape: 0,
       sensor: 0,
       bullet: 0,
       fixedRotation: 0,
@@ -60,8 +60,8 @@ describe('Empty Entity Creation and Serialization', () => {
     const emptyChild = entities.find(e => e.editorParentEntity === 'parent-1');
 
     expect(emptyChild).toBeDefined();
-    expect(emptyChild?.entityName).toBe('');
-    expect(emptyChild?.editorEntityName).toBe('Empty Entity');
+    expect(emptyChild?.entityName).toBe('New Entity');
+    expect(emptyChild?.editorEntityName).toBe('New Entity');
     expect(emptyChild?.localPosition).toEqual({ x: 0, y: 0, z: 0, angle: 0 });
     expect(emptyChild?.position).toEqual({ x: 100, y: 200, z: 0 });
   });
@@ -73,11 +73,12 @@ describe('Empty Entity Creation and Serialization', () => {
     const serializedXml = serializeScene(scene);
 
     // Should NOT contain <FileName> tag for empty entity node
-    const emptyEntitySnippet = serializedXml.slice(serializedXml.indexOf('editorEntityName="Empty Entity"'));
+    const emptyEntitySnippet = serializedXml.slice(serializedXml.indexOf('editorEntityName="New Entity"'));
     expect(emptyEntitySnippet).not.toContain('<FileName>');
 
     // Should contain required Ethanon attributes on <Entity>
-    expect(serializedXml).toContain('shape="1"');
+    expect(serializedXml).toContain('<EntityName>New Entity</EntityName>');
+    expect(serializedXml).toContain('shape="0"');
     expect(serializedXml).toContain('sensor="0"');
     expect(serializedXml).toContain('bullet="0"');
     expect(serializedXml).toContain('fixedRotation="0"');
@@ -104,7 +105,7 @@ describe('Empty Entity Creation and Serialization', () => {
     const emptyChild = reParsedScene.entities.find(e => e.editorParentEntity === 'parent-1');
 
     expect(emptyChild).toBeDefined();
-    expect(emptyChild?.editorEntityName).toBe('Empty Entity');
+    expect(emptyChild?.editorEntityName).toBe('New Entity');
     expect(emptyChild?.position.x).toBe(100);
     expect(emptyChild?.position.y).toBe(200);
   });
