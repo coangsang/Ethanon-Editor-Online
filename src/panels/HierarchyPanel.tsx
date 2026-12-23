@@ -1,10 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import type { EntityInstance } from '../types';
+import { compareHierarchyOrder, getAllDescendantUIDs } from '../utils/sceneHierarchy';
 
 const ROW_HEIGHT = 28;
 const BUFFER_ROWS = 4;
 const PING_HIGHLIGHT_MS = 1200;
+const INDENT_WIDTH = 16;
+const ROW_PADDING_LEFT = 8;
+const DROP_EDGE_HEIGHT = 8;
+
+type DropPosition = 'before' | 'inside' | 'after';
+
+interface DropPlacement {
+  rowUid: string;
+  position: DropPosition;
+  /** Depth the dropped entities get; indents the insertion line. */
+  depth: number;
+  parentUid: string | null;
+  beforeUid: string | null;
+}
 
 interface HierarchyPanelProps {
   onToggleCollapse?: () => void;
@@ -23,7 +38,8 @@ interface HierarchyItemProps {
   depth: number;
   hasChildren: boolean;
   isCollapsed: boolean;
-  isDragTarget?: boolean;
+  dropPosition?: DropPosition;
+  dropDepth?: number;
   isPrefab: boolean;
   style?: React.CSSProperties;
   onSelect: (uid: string, e: React.MouseEvent) => void;
@@ -32,6 +48,7 @@ interface HierarchyItemProps {
   onToggleHide: (uid: string, e: React.MouseEvent) => void;
   onAddEmptyChild?: (uid: string) => void;
   onDragStart: (e: React.DragEvent, uid: string) => void;
+  onDragEnd: () => void;
   onDragOver: (e: React.DragEvent, uid: string) => void;
   onDragLeave: (e: React.DragEvent, uid: string) => void;
   onDrop: (e: React.DragEvent, uid: string | null) => void;
@@ -110,7 +127,8 @@ const HierarchyItem = React.memo(function HierarchyItem({
   depth,
   hasChildren,
   isCollapsed,
-  isDragTarget,
+  dropPosition,
+  dropDepth = 0,
   isPrefab,
   style,
   onSelect,
@@ -119,17 +137,24 @@ const HierarchyItem = React.memo(function HierarchyItem({
   onToggleHide,
   onAddEmptyChild,
   onDragStart,
+  onDragEnd,
   onDragOver,
   onDragLeave,
   onDrop,
 }: HierarchyItemProps) {
   const displayName = name || '(unnamed)';
-  const indentPadding = depth * 16 + 8;
+  const indentPadding = depth * INDENT_WIDTH + ROW_PADDING_LEFT;
 
   return (
     <div
       draggable={true}
       onDragStart={(e) => onDragStart(e, uid)}
+      onDragEnd={onDragEnd}
+      onDragEnter={(e) => {
+        // Without this the browser rejects a drop released before the first dragover on this row.
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -147,19 +172,28 @@ const HierarchyItem = React.memo(function HierarchyItem({
       }}
       onClick={(e) => onSelect(uid, e)}
       onDoubleClick={() => onFocus(uid)}
-      title={`${displayName} | id: ${id} | x: ${posX}, y: ${posY}, z: ${posZ} (Drag onto entity to parent)`}
+      title={`${displayName} | id: ${id} | x: ${posX}, y: ${posY}, z: ${posZ} (Drag onto entity to parent, between rows to move)`}
       className={`hierarchy-row group absolute inset-x-0 flex items-center justify-between h-[28px] pr-2 transition-colors cursor-pointer select-none border-b border-gray-800/30 ${
-        isDragTarget
-          ? 'hierarchy-row-drop-target bg-indigo-900/90 text-white outline outline-1 outline-indigo-400 z-10'
+        dropPosition === 'inside'
+          ? 'hierarchy-row-drop-target bg-indigo-900/90 text-white outline outline-1 outline-indigo-400'
           : isSelected
           ? 'hierarchy-row-selected bg-indigo-600/35 text-white font-medium border-l-2 border-l-indigo-400'
           : 'hierarchy-row-idle text-gray-300 hover:bg-gray-800/60'
-      } ${isPingHighlighted ? 'hierarchy-row-ping' : ''}`}
+      } ${isPingHighlighted ? 'hierarchy-row-ping' : ''} ${dropPosition ? 'z-10' : ''}`}
       style={{
         ...style,
         paddingLeft: `${indentPadding}px`,
       }}
     >
+      {(dropPosition === 'before' || dropPosition === 'after') && (
+        <div
+          className={`hierarchy-drop-line absolute right-0 h-0.5 pointer-events-none ${
+            dropPosition === 'before' ? '-top-px' : '-bottom-px'
+          }`}
+          style={{ left: `${dropDepth * INDENT_WIDTH + ROW_PADDING_LEFT}px` }}
+        />
+      )}
+
       {/* Indentation guide lines for depth > 0 */}
       {depth > 0 && (
         <div className="absolute left-0 top-0 bottom-0 pointer-events-none flex">
@@ -249,6 +283,47 @@ interface FlatNode {
   hasChildren: boolean;
 }
 
+/** Resolves where a drop on a row lands: its edges insert between rows, its middle parents to it. */
+function getDropPlacement(
+  flatNodes: FlatNode[],
+  rowUid: string,
+  offsetX: number,
+  offsetY: number,
+  allowInsert: boolean,
+): DropPlacement | null {
+  const index = flatNodes.findIndex(n => n.entity.editorEntityUID === rowUid);
+  if (index === -1) return null;
+  const { entity, depth } = flatNodes[index];
+
+  if (allowInsert && offsetY < DROP_EDGE_HEIGHT) {
+    return { rowUid, position: 'before', depth, parentUid: entity.editorParentEntity ?? null, beforeUid: rowUid };
+  }
+
+  if (allowInsert && offsetY >= ROW_HEIGHT - DROP_EDGE_HEIGHT) {
+    const next = flatNodes[index + 1];
+    const nextDepth = next?.depth ?? 0;
+    const nextUid = next?.entity.editorEntityUID ?? null;
+    if (nextDepth > depth) {
+      return { rowUid, position: 'after', depth: nextDepth, parentUid: rowUid, beforeUid: nextUid };
+    }
+
+    // Below the last row of a group several levels are valid: the pointer's X picks one, as in Unity.
+    const pointerDepth = Math.floor((offsetX - ROW_PADDING_LEFT) / INDENT_WIDTH);
+    const targetDepth = Math.min(depth, Math.max(nextDepth, pointerDepth));
+    let siblingIndex = index;
+    while (flatNodes[siblingIndex].depth > targetDepth) siblingIndex--;
+    return {
+      rowUid,
+      position: 'after',
+      depth: targetDepth,
+      parentUid: flatNodes[siblingIndex].entity.editorParentEntity ?? null,
+      beforeUid: targetDepth === nextDepth ? nextUid : null,
+    };
+  }
+
+  return { rowUid, position: 'inside', depth: depth + 1, parentUid: rowUid, beforeUid: null };
+}
+
 function matchesHierarchySearch(entity: EntityInstance, normalizedQuery: string): boolean {
   if (!normalizedQuery) return true;
 
@@ -285,7 +360,9 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
   const [scrollTop, setScrollTop] = useState(0);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [dragTargetUid, setDragTargetUid] = useState<string | null>(null);
+  const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
+  /** Dragged entities and their descendants: none of them can become the new parent. */
+  const draggedTreeRef = useRef<Set<string>>(new Set());
   const [selectionAnchorUid, setSelectionAnchorUid] = useState<string | null>(null);
   const [selectionCaretUid, setSelectionCaretUid] = useState<string | null>(null);
   const [collapsedUIDs, setCollapsedUIDs] = useState<Set<string>>(new Set());
@@ -369,7 +446,7 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
     }
 
     const sortEntities = (arr: EntityInstance[]) => {
-      arr.sort((a, b) => (a.editorHierarchyOrder ?? 0) - (b.editorHierarchyOrder ?? 0));
+      arr.sort(compareHierarchyOrder);
     };
 
     const flatList: FlatNode[] = [];
@@ -588,33 +665,58 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
     const uidsToDrag = selectedUIDs.includes(uid) ? selectedUIDs : [uid];
     e.dataTransfer.setData('text/plain', JSON.stringify(uidsToDrag));
     e.dataTransfer.effectAllowed = 'move';
-  }, [selectedUIDs]);
+    draggedTreeRef.current = getAllDescendantUIDs(entities, new Set(uidsToDrag));
+  }, [entities, selectedUIDs]);
 
-  const handleDragOver = useCallback((_e: React.DragEvent, uid: string) => {
-    if (dragTargetUid !== uid) {
-      setDragTargetUid(uid);
-    }
-  }, [dragTargetUid]);
+  const handleDragEnd = useCallback(() => {
+    draggedTreeRef.current = new Set();
+    setDropPlacement(null);
+  }, []);
 
-  const handleDragLeave = useCallback((_e: React.DragEvent, uid: string) => {
-    if (dragTargetUid === uid) {
-      setDragTargetUid(null);
+  const trimmedQuery = searchQuery.trim();
+  const isSearching = trimmedQuery !== '';
+  const resolveDropPlacement = useCallback((e: React.DragEvent, uid: string) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    // Search results are a flat list, so "between rows" has no meaning there.
+    return getDropPlacement(flatEntities, uid, e.clientX - rect.left, e.clientY - rect.top, !isSearching);
+  }, [flatEntities, isSearching]);
+
+  const handleDragOver = useCallback((e: React.DragEvent, uid: string) => {
+    const placement = resolveDropPlacement(e, uid);
+    if (!placement || (placement.parentUid !== null && draggedTreeRef.current.has(placement.parentUid))) {
+      e.dataTransfer.dropEffect = 'none';
+      setDropPlacement(null);
+      return;
     }
-  }, [dragTargetUid]);
+    e.dataTransfer.dropEffect = 'move';
+    setDropPlacement(current => (
+      current?.rowUid === placement.rowUid
+      && current.position === placement.position
+      && current.depth === placement.depth
+    ) ? current : placement);
+  }, [resolveDropPlacement]);
+
+  const handleDragLeave = useCallback((e: React.DragEvent, uid: string) => {
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+    setDropPlacement(current => current?.rowUid === uid ? null : current);
+  }, []);
 
   const handleDrop = useCallback((e: React.DragEvent, uid: string | null) => {
-    setDragTargetUid(null);
+    const placement = uid === null ? null : resolveDropPlacement(e, uid);
+    handleDragEnd();
     try {
       const data = e.dataTransfer.getData('text/plain');
       if (!data) return;
       const childUids: string[] = JSON.parse(data);
-      setParentEntities(childUids, uid);
+      if (uid === null) {
+        setParentEntities(childUids, null);
+      } else if (placement) {
+        setParentEntities(childUids, placement.parentUid, placement.beforeUid);
+      }
     } catch (err) {
       console.error('Invalid drop data', err);
     }
-  }, [setParentEntities]);
-
-  const trimmedQuery = searchQuery.trim();
+  }, [handleDragEnd, resolveDropPlacement, setParentEntities]);
 
   return (
     <div
@@ -702,6 +804,7 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
+        onDragEnter={(e) => e.preventDefault()}
         onDragOver={(e) => {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
@@ -733,7 +836,7 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
               const isSelected = selectedUIDs.includes(entity.editorEntityUID);
               const isPingHighlighted = pingHighlightedUid === entity.editorEntityUID;
               const top = i * ROW_HEIGHT;
-              const isDragTarget = dragTargetUid === entity.editorEntityUID;
+              const rowDrop = dropPlacement?.rowUid === entity.editorEntityUID ? dropPlacement : null;
               const isCollapsed = collapsedUIDs.has(entity.editorEntityUID);
               const isPrefab = Boolean(entity.entityName && entity.entityName.toLowerCase().endsWith('.ent'));
 
@@ -752,7 +855,8 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
                   depth={depth}
                   hasChildren={hasChildren}
                   isCollapsed={isCollapsed}
-                  isDragTarget={isDragTarget}
+                  dropPosition={rowDrop?.position}
+                  dropDepth={rowDrop?.depth}
                   isPrefab={isPrefab}
                   style={{
                     top: `${top}px`,
@@ -764,6 +868,7 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
                   onToggleHide={handleToggleHide}
                   onAddEmptyChild={addEmptyEntity}
                   onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
