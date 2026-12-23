@@ -51,7 +51,7 @@ function findRawEntities(wrapper: unknown): unknown[] {
 
 function isPlaceableEntity(raw: unknown): raw is RawPrefabEntity {
   if (!isNode(raw)) return false;
-  // An empty <EntityName> is valid: the editor writes it for empty entities.
+  // Accept an empty <EntityName> from older scenes; the editor now writes "(unnamed)" instead.
   if (raw.EntityName === undefined || typeof raw.EntityName === 'object') return false;
   const position = raw.Position;
   if (!isNode(position)) return false;

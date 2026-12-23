@@ -105,7 +105,7 @@ export function serializePrefab(
       ...(e.flipX && { '@_flipX': '1' }),
       ...(e.flipY && { '@_flipY': '1' }),
       ...(e.hide && { '@_hide': '1' }),
-      EntityName: e.entityName,
+      EntityName: e.entityName.trim() ? e.entityName : '(unnamed)',
       Position: {
         '@_x': rebasedPos.x,
         '@_y': rebasedPos.y,

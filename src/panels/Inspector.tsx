@@ -253,7 +253,7 @@ function IdentitySection({ entity }: { entity: EntityInstance }) {
           onChange={e => handleEntityNameChange(e.target.value)}
           onBlur={commitChanges}
           onKeyDown={handleKeyDown}
-          placeholder="Entity Name..."
+          placeholder="(unnamed)"
           className="flex-1 editor-input text-xs px-2 py-1 font-mono"
         />
       </div>
