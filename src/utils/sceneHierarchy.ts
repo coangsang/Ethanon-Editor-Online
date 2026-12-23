@@ -157,6 +157,53 @@ function normalizeHierarchyOrder(entities: EntityInstance[]): EntityInstance[] {
   return changed ? normalized : entities;
 }
 
+export function compareHierarchyOrder(a: EntityInstance, b: EntityInstance): number {
+  return (a.editorHierarchyOrder ?? 0) - (b.editorHierarchyOrder ?? 0);
+}
+
+/** UIDs in the order the Hierarchy lists them: siblings by order, each followed by its descendants. */
+function listUIDsInTreeOrder(entities: EntityInstance[]): string[] {
+  const { childrenByParentUid } = buildHierarchyIndex(entities);
+  const result: string[] = [];
+  const visit = (siblings: EntityInstance[]) => {
+    for (const entity of [...siblings].sort(compareHierarchyOrder)) {
+      result.push(entity.editorEntityUID);
+      visit(childrenByParentUid.get(entity.editorEntityUID) ?? []);
+    }
+  };
+  visit(entities.filter(entity => !entity.editorParentEntity));
+  return result;
+}
+
+/**
+ * Sibling order under `parentUid` once `movedUids` are inserted before `beforeUid`,
+ * or appended when `beforeUid` is null or not a child of that parent.
+ * Returns null when the siblings already are in that order.
+ */
+export function computeInsertedSiblingOrder(
+  entities: EntityInstance[],
+  movedUids: Set<string>,
+  parentUid: string | null,
+  beforeUid: string | null,
+): Map<string, number> | null {
+  const siblings = entities
+    .filter(entity => (entity.editorParentEntity ?? null) === parentUid)
+    .sort(compareHierarchyOrder)
+    .map(entity => entity.editorEntityUID);
+  const beforeIndex = beforeUid === null ? -1 : siblings.indexOf(beforeUid);
+  const insertAt = beforeIndex === -1 ? siblings.length : beforeIndex;
+  const isStaying = (uid: string) => !movedUids.has(uid);
+
+  const reordered = [
+    ...siblings.slice(0, insertAt).filter(isStaying),
+    ...listUIDsInTreeOrder(entities).filter(uid => movedUids.has(uid)),
+    ...siblings.slice(insertAt).filter(isStaying),
+  ];
+  // Compare sequences, not order values: deleting entities leaves gaps in the values.
+  if (reordered.length === siblings.length && reordered.every((uid, i) => uid === siblings[i])) return null;
+  return new Map(reordered.map((uid, order) => [uid, order]));
+}
+
 export function normalizeHierarchy(entities: EntityInstance[]): EntityInstance[] {
   const normalized = entities.map(entity => ({ ...entity }));
   let changed = false;

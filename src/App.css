@@ -233,6 +233,8 @@
   outline-color: var(--workspace-text-secondary);
 }
 
+.hierarchy-ui .hierarchy-drop-line { background: var(--workspace-focus); }
+
 .hierarchy-ui .hierarchy-row-ping {
   background: #3a3c40;
   border-left-color: var(--workspace-text-secondary);

@@ -14,6 +14,7 @@ import {
   applyWorldTransformPatches,
   buildHierarchyIndex,
   cascadeWorldTransforms,
+  computeInsertedSiblingOrder,
   findEntityInIndex,
   getAllDescendantUIDs,
   normalizeHierarchy,
@@ -251,7 +252,8 @@ interface SceneStore {
   pasteEntitiesFromXml: (xml: string, target: { x: number; y: number }) => boolean;
   /** Pastes at the coordinates in the XML, without snapping, whatever the paste mode. */
   pasteEntitiesInPlace: (xml: string) => boolean;
-  setParentEntities: (childUids: string[], parentUid: string | null) => void;
+  /** Moves entities under a parent (null = root), before `beforeUid` or after the last sibling. */
+  setParentEntities: (childUids: string[], parentUid: string | null, beforeUid?: string | null) => void;
   selectEntity: (uid: string | null) => void;
   setSelection: (uids: string[]) => void;
   toggleSelection: (uid: string) => void;
@@ -1148,7 +1150,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     return true;
   },
 
-  setParentEntities: (childUidsOrIds, parentUidOrId) => {
+  setParentEntities: (childUidsOrIds, parentUidOrId, beforeUid = null) => {
     get().flushInspectorEdits();
     const { scene, history, historyIndex } = get();
     const index = buildHierarchyIndex(scene.entities);
@@ -1178,18 +1180,22 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     }
 
     const parentUID = parentEntity?.editorEntityUID;
-    const movedOrderBase = Number.MAX_SAFE_INTEGER - childUidSet.size;
-    let movedIndex = 0;
+    const siblingOrder = computeInsertedSiblingOrder(scene.entities, childUidSet, parentUID ?? null, beforeUid);
+    if (!siblingOrder) return;
 
     const newEntities = normalizeHierarchy(scene.entities.map(e => {
-      if (!childUidSet.has(e.editorEntityUID)) return e;
+      const order = siblingOrder.get(e.editorEntityUID);
+      if (order === undefined) return e;
+      if (!childUidSet.has(e.editorEntityUID)) {
+        return e.editorHierarchyOrder === order ? e : { ...e, editorHierarchyOrder: order };
+      }
 
       if (!parentEntity || parentUidOrId === null) {
         return {
           ...e,
           editorParentEntity: undefined,
           localPosition: undefined,
-          editorHierarchyOrder: movedOrderBase + movedIndex++,
+          editorHierarchyOrder: order,
         };
       }
 
@@ -1201,7 +1207,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
       return {
         ...e,
         editorParentEntity: parentUID,
-        editorHierarchyOrder: movedOrderBase + movedIndex++,
+        editorHierarchyOrder: order,
         localPosition: {
           x: local.x,
           y: local.y,
