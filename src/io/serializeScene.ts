@@ -198,7 +198,7 @@ export function serializeSceneEntityNode(e: EntityInstance, isClean = false) {
     ...(e.flipX && { '@_flipX': '1' }),
     ...(e.flipY && { '@_flipY': '1' }),
     ...(e.hide && { '@_hide': '1' }),
-    EntityName: e.entityName,
+    EntityName: e.entityName.trim() ? e.entityName : '(unnamed)',
     Position: {
       '@_x': e.position.x,
       '@_y': e.position.y,

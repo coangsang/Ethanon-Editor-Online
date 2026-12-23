@@ -133,7 +133,7 @@ describe('Inspector pending edit interactions', () => {
     expect((screen.getByRole('spinbutton', { name: 'Position X' }) as HTMLInputElement).value).toBe('10');
     act(() => useSceneStore.getState().selectEntity('second'));
     expect((screen.getByRole('spinbutton', { name: 'Position X' }) as HTMLInputElement).value).toBe('25');
-    expect((screen.getByPlaceholderText('Entity Name...') as HTMLInputElement).value).toBe('second');
+    expect((screen.getByPlaceholderText('(unnamed)') as HTMLInputElement).value).toBe('second');
     act(() => useSceneStore.getState().selectEntity('first'));
     expect((screen.getByRole('spinbutton', { name: 'Position X' }) as HTMLInputElement).value).toBe('10');
   });
