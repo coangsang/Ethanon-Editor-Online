@@ -342,6 +342,7 @@ describe("Inspector Physics & Collision Sub-sections", () => {
       );
 
       // Wheel delta 0.5 test on Size
+      sizeXInput.focus();
       fireEvent.wheel(sizeXInput, { deltaY: -100 });
       expect(onChangeSize).toHaveBeenCalledWith(
         expect.objectContaining({ x: 80.5, y: 80.5 }),
@@ -589,6 +590,34 @@ describe("Inspector Physics & Collision Sub-sections", () => {
 
       fireEvent.pointerUp(badge, { pointerId: 1 });
       expect(onCommit).toHaveBeenCalledWith(12);
+    });
+
+    it("only changes with a vertical wheel when its input owns focus", () => {
+      const onChange = vi.fn();
+      const onCommit = vi.fn();
+      render(
+        <AxisNumberInput
+          axis="X"
+          badgeClass="axis-badge-x"
+          value={10}
+          onChange={onChange}
+          onCommit={onCommit}
+        />,
+      );
+
+      const input = screen.getByLabelText("X");
+      fireEvent.wheel(input, { deltaY: 100 });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onCommit).not.toHaveBeenCalled();
+
+      input.focus();
+      fireEvent.wheel(input, { deltaX: 100, deltaY: 0 });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onCommit).not.toHaveBeenCalled();
+
+      fireEvent.wheel(input, { deltaY: 100 });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(9);
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith(9);
     });
 
     it("does not scrub when readOnly or disabled", () => {

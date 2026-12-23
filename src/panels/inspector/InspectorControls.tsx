@@ -85,6 +85,8 @@ export function AxisNumberInput({
 
   const handleWheel = (e: React.WheelEvent<HTMLInputElement>) => {
     if (isInactive || !onChange) return;
+    // Scrolling the panel past an unfocused field, or sideways, must not edit it.
+    if (document.activeElement !== e.currentTarget || e.deltaY === 0) return;
     const stepVal = typeof step === 'number' ? step : deltaStep;
     const delta = e.deltaY < 0 ? stepVal : -stepVal;
     let nextVal = value + delta;
