@@ -191,6 +191,7 @@ describe('Inspector pending edit interactions', () => {
     render(<Inspector />);
     const cutX = screen.getByRole('spinbutton', { name: 'Sprite Cut Col' }) as HTMLInputElement;
 
+    cutX.focus();
     fireEvent.wheel(cutX, { deltaY: -1 });
     fireEvent.wheel(cutX, { deltaY: -1 });
     fireEvent.wheel(cutX, { deltaY: -1 });
