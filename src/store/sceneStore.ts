@@ -937,8 +937,8 @@ export const useSceneStore = create<SceneStore>((set, get) => {
 
     const newEntity: EntityInstance = {
       id: maxId + 1,
-      entityName: '',
-      editorEntityName: 'Empty Entity',
+      entityName: 'New Entity',
+      editorEntityName: 'New Entity',
       editorEntityUID: newUid,
       position,
       angle: 0,
@@ -952,7 +952,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         localPosition,
       } : {}),
       inlineTemplate: {
-        name: '',
+        name: 'New Entity',
         type: 'horizontal',
         pivotAdjust: { x: 0, y: 0 },
         scale: { x: 1, y: 1 },
@@ -960,7 +960,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
         blendMode: 0,
       },
       inlineEntityData: {
-        shape: 1,
+        shape: 0,
         sensor: 0,
         bullet: 0,
         fixedRotation: 0,
