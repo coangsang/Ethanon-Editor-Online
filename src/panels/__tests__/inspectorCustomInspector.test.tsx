@@ -37,7 +37,17 @@ const BLOOD_PRIEST: ProjectCharacterEntry = {
   objects: [{ name: 'character', properties: { name: 'Blood Priest', bodySprite: 'entity/blood_priest.png' } }],
 };
 
+/** Switch to the Character inspector and open every foldout. */
+function openCharacterInspector() {
+  const toggle = screen.getByRole('button', { name: 'Character' });
+  if (toggle.getAttribute('aria-pressed') !== 'true') fireEvent.click(toggle);
+  for (const header of screen.queryAllByRole('button', { expanded: false })) {
+    if (header.classList.contains('character-group-header')) fireEvent.click(header);
+  }
+}
+
 afterEach(() => {
+  localStorage.clear();
   useSceneStore.getState().flushInspectorEdits();
   cleanup();
   useSceneStore.setState({ projectCharacters: [], projectItems: [], templateImageUrls: {} });
@@ -63,7 +73,7 @@ describe('Inspector custom mode', () => {
     const originalXml = useSceneStore.getState().saveScene();
     const history = useSceneStore.getState().history;
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     const body = screen.getByRole('button', { name: 'Render Body in viewport' });
     fireEvent.click(body, { altKey: true });
     const settings = useSceneStore.getState().customRenderSettings;
@@ -89,20 +99,19 @@ describe('Inspector custom mode', () => {
     expect(useSceneStore.getState().hasUnsavedChanges()).toBe(false);
   });
 
-  it.each(['checkbox', 'label'])('Alt-clicks the master %s for all characters and preserves field choices', target => {
+  it('Alt-clicks the master toggle for all characters and preserves field choices', () => {
     loadCharacters();
     useSceneStore.getState().setCharacterRenderFieldEnabled('uid-2', 'body', false);
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-    const master = screen.getByRole('checkbox', { name: 'Render as Character' });
-    const clickTarget = target === 'checkbox' ? master : screen.getByText('Render as Character');
-    fireEvent.click(clickTarget, { altKey: true });
+    openCharacterInspector();
+    const master = screen.getByRole('button', { name: 'Render as Character' });
+    fireEvent.click(master, { altKey: true });
     for (const entity of useSceneStore.getState().scene.entities.slice(0, 4)) {
       expect(useSceneStore.getState().customRenderSettings[entity.editorEntityUID]?.enabled).toBe(false);
     }
     expect(useSceneStore.getState().customRenderSettings.other).toBeUndefined();
     expect(useSceneStore.getState().customRenderSettings.extension).toBeUndefined();
-    fireEvent.click(clickTarget, { altKey: true });
+    fireEvent.click(master, { altKey: true });
     for (const entity of useSceneStore.getState().scene.entities.slice(0, 4)) {
       expect(useSceneStore.getState().customRenderSettings[entity.editorEntityUID]?.enabled).toBe(true);
     }
@@ -130,7 +139,7 @@ describe('Inspector custom mode', () => {
       customData: [{ type: 'string', name: 'fileName', value: 'npcs/other.character' }],
     });
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     fireEvent.click(screen.getByRole('button', { name: 'Render Armor in viewport' }), { altKey: true });
     expect(useSceneStore.getState().customRenderSettings['uid-1']?.fields?.['item:equippedItem0']).toBe(false);
     expect(useSceneStore.getState().customRenderSettings['uid-2']?.fields?.['item:equippedItem1']).toBe(false);
@@ -147,9 +156,9 @@ describe('Inspector custom mode', () => {
     const originalXml = useSceneStore.getState().saveScene();
     const originalHistory = useSceneStore.getState().history;
     const view = render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-    const master = screen.getByRole('checkbox', { name: 'Render as Character' }) as HTMLInputElement;
-    expect(master.checked).toBe(true);
+    openCharacterInspector();
+    const master = screen.getByRole('button', { name: 'Render as Character' });
+    expect(master.getAttribute('aria-pressed')).toBe('true');
     const body = screen.getByRole('button', { name: 'Render Body in viewport' });
     expect(body.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(body);
@@ -158,7 +167,7 @@ describe('Inspector custom mode', () => {
     expect(screen.getByText('entity/blood_priest.png')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Render Name in viewport' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(master);
-    expect(master.checked).toBe(false);
+    expect(master.getAttribute('aria-pressed')).toBe('false');
     expect((body as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(master);
     expect(body.getAttribute('aria-pressed')).toBe('false');
@@ -171,7 +180,7 @@ describe('Inspector custom mode', () => {
     // Leaving and reopening the Inspector preserves viewport preferences.
     view.unmount();
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByRole('button', { name: 'Render Body in viewport' }).getAttribute('aria-pressed')).toBe('false');
 
     cleanup();
@@ -188,7 +197,7 @@ describe('Inspector custom mode', () => {
       ] }] });
       loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
       render(<Inspector />);
-      fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+      openCharacterInspector();
       const value = screen.getByLabelText(`Field of View: ${fieldOfView} degrees, ${total} degrees total`);
       expect(value.textContent).toBe(`${fieldOfView}° (${total}° total)`);
       expect((value.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(56, 189, 248)');
@@ -202,7 +211,7 @@ describe('Inspector custom mode', () => {
     ] }] });
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.queryByText('Field of View')).toBeNull();
   });
 
@@ -213,7 +222,7 @@ describe('Inspector custom mode', () => {
     ] }] });
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     const value = screen.getByLabelText(`Attack Minimum Distance: ${attackMinimumDistance}`);
     expect(value.textContent).toBe(String(attackMinimumDistance));
     expect((value.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(249, 115, 22)');
@@ -226,8 +235,8 @@ describe('Inspector custom mode', () => {
       ] }] });
       loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
       render(<Inspector />);
-      fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-      expect(screen.queryByText('Attack Minimum Distance')).toBeNull();
+      openCharacterInspector();
+      expect(screen.queryByLabelText(/^Attack Minimum Distance/)).toBeNull();
     },
   );
 
@@ -245,7 +254,7 @@ describe('Inspector custom mode', () => {
     }] });
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     for (const [label, value] of [
       ['Level', properties.level], ['Speed', properties.speed],
       ['Jump Impulse', properties.jumpImpulse], ['Scale', properties.scale],
@@ -265,7 +274,7 @@ describe('Inspector custom mode', () => {
       }] });
       loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
       render(<Inspector />);
-      fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+      openCharacterInspector();
       for (const label of ['Level', 'Speed', 'Jump Impulse', 'Scale']) {
         expect(screen.queryByText(label)).toBeNull();
       }
@@ -279,7 +288,7 @@ describe('Inspector custom mode', () => {
     }] });
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     const value = screen.getByLabelText(`${resistance} resistance, ${hearts} hearts`);
     expect(value.textContent).toContain(`x${hearts}`);
     expect(value.querySelector('svg.lucide-heart')).toBeTruthy();
@@ -304,12 +313,12 @@ describe('Inspector custom mode', () => {
     const toggle = screen.getByRole('button', { name: 'Character' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByText('Identity')).toBeTruthy();
-    expect(screen.queryByText('Character', { selector: '.inspector-section-title' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Render as Character' })).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('Identity')).toBeNull();
-    expect(screen.getByText('Character', { selector: '.inspector-section-title' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Render as Character' })).toBeTruthy();
     expect(screen.getByText('Blood Priest')).toBeTruthy();
     expect(screen.queryByText('Resistance')).toBeNull();
     expect(screen.getByText('npcs/enemies/blood-priest.character')).toBeTruthy();
@@ -319,13 +328,13 @@ describe('Inspector custom mode', () => {
 
     fireEvent.click(toggle);
     expect(screen.getByText('Identity')).toBeTruthy();
-    expect(screen.queryByText('Character', { selector: '.inspector-section-title' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Render as Character' })).toBeNull();
   });
 
   it('shows only the path and a warning when the character file is missing', () => {
     loadEntity('character_air_attack', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByText('npcs/enemies/blood-priest.character')).toBeTruthy();
     expect(screen.getByText('Character file not found in project')).toBeTruthy();
     expect(screen.queryByText('blood-priest')).toBeNull();
@@ -353,16 +362,14 @@ describe('Inspector custom mode', () => {
     });
     loadEntity('character_spawn', 'npcs/enemies/alien.character');
     const { unmount } = render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByRole('button', { name: 'hair_6.png' })).toBeTruthy();
     unmount();
 
     // Hidden when the hair image was not loaded from entities.
     useSceneStore.setState({ templateImageUrls: { 'entity/alien.png': 'blob:alien' } });
     render(<Inspector />);
-    if (screen.getByRole('button', { name: 'Character' }).getAttribute('aria-pressed') !== 'true') {
-      fireEvent.click(screen.getByRole('button', { name: 'Character' }));
-    }
+    openCharacterInspector();
     expect(screen.queryByText('Hair')).toBeNull();
   });
 
@@ -383,7 +390,7 @@ describe('Inspector custom mode', () => {
     });
     loadEntity('character_spawn', 'npcs/enemies/knight.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByText('Armor')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'armor_christmas_2022_A.png' })).toBeTruthy();
     expect(screen.queryByText('Weapon')).toBeNull();
@@ -393,7 +400,7 @@ describe('Inspector custom mode', () => {
   it('reports a character entity without a fileName', () => {
     loadEntity('character_spawn');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByText('No .character fileName in custom data')).toBeTruthy();
   });
 
@@ -405,18 +412,66 @@ describe('Inspector custom mode', () => {
     });
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    openCharacterInspector();
     expect(screen.getByText('Eye Color')).toBeTruthy();
-    const value = screen.getByTitle('eyeColor (multiplied into Eyes)');
-    expect(value.textContent).toBe('#FF0000');
-    expect((value.previousElementSibling as HTMLElement).style.backgroundColor).toBe('rgb(255, 0, 0)');
+    expect(screen.getByText('#FF0000')).toBeTruthy();
+    const swatch = screen.getByRole('button', { name: 'Render Eye Color in viewport' });
+    expect(swatch.style.backgroundColor).toBe('rgb(255, 0, 0)');
+    expect(swatch.title).toContain('eyeColor #FF0000 (multiplied into Eyes)');
 
     cleanup();
     useSceneStore.setState({ projectCharacters: [BLOOD_PRIEST] });
     render(<Inspector />);
+    openCharacterInspector();
+    expect(screen.queryByText('Eye Color')).toBeNull();
+  });
+
+  it('toggles a color from its swatch without hiding the sprite, and Alt-click applies to all', () => {
+    loadCharacters();
+    useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [{
+      name: 'character', properties: { bodySprite: 'entity/blood_priest.png', bodyColor: 0xff8000 },
+    }] }] });
+    render(<Inspector />);
+    openCharacterInspector();
+    const swatch = screen.getByRole('button', { name: 'Render Color in viewport' }) as HTMLButtonElement;
+    fireEvent.click(swatch);
+    expect(swatch.getAttribute('aria-pressed')).toBe('false');
+    expect(useSceneStore.getState().customRenderSettings['uid-1']?.fields).toEqual({ bodyColor: false });
+    expect(useSceneStore.getState().customRenderSettings['uid-2']).toBeUndefined();
+    fireEvent.click(swatch, { altKey: true });
+    expect(useSceneStore.getState().customRenderSettings['uid-2']?.fields?.bodyColor).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Render as Character' }));
+    expect(swatch.disabled).toBe(true);
+  });
+
+  it('summarizes closed groups, omits empty ones, and remembers open groups across entities', () => {
+    loadCharacters();
+    useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [{
+      name: 'character', properties: { bodySprite: 'entity/blood_priest.png', speed: 5.4, jumpImpulse: 31 },
+    }] }] });
+    render(<Inspector />);
+    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    const movement = () => screen.getByRole('button', { name: 'Movement' });
+    expect(movement().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('speed 5.4 · jump 31')).toBeTruthy();
+    expect(screen.queryByLabelText('Speed: 5.4')).toBeNull();
+    for (const name of ['Stats', 'Combat', 'Sounds']) expect(screen.queryByRole('button', { name })).toBeNull();
+    fireEvent.click(movement());
+    expect(screen.getByLabelText('Speed: 5.4')).toBeTruthy();
+    expect(screen.queryByText('speed 5.4 · jump 31')).toBeNull();
+    act(() => useSceneStore.getState().selectEntity('uid-2'));
     if (screen.getByRole('button', { name: 'Character' }).getAttribute('aria-pressed') !== 'true') {
       fireEvent.click(screen.getByRole('button', { name: 'Character' }));
     }
-    expect(screen.queryByText('Eye Color')).toBeNull();
+    expect(movement().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('ignores invalid saved group state', () => {
+    localStorage.setItem('ethanon_character_inspector_groups', '{broken');
+    useSceneStore.setState({ projectCharacters: [BLOOD_PRIEST] });
+    loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
+    render(<Inspector />);
+    fireEvent.click(screen.getByRole('button', { name: 'Character' }));
+    expect(screen.getByRole('button', { name: 'Appearance' }).getAttribute('aria-expanded')).toBe('true');
   });
 });
