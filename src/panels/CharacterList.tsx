@@ -4,6 +4,7 @@ import { ViewModeToggle } from "../components/ViewModeToggle";
 import { usePersistedViewMode } from "../components/usePersistedViewMode";
 import { getCharacterBodySprite } from "../utils/character";
 import { resolveImageUrl } from "../utils/resolveImageUrl";
+import { useWorkspaceTabs } from "../store/workspaceTabs";
 
 interface CharacterThumbnailProps {
   imageUrl: string | null;
@@ -44,6 +45,8 @@ function CharacterThumbnail({
 }
 
 export function CharacterList() {
+  const openCharacter = useWorkspaceTabs(s => s.openCharacter);
+  const openPath = useWorkspaceTabs(s => s.characterPath);
   const projectName = useSceneStore((s) => s.projectName);
   const projectCharacters = useSceneStore((s) => s.projectCharacters);
   const templateImageUrls = useSceneStore((s) => s.templateImageUrls);
@@ -141,10 +144,14 @@ export function CharacterList() {
           <div className="grid gap-2 grid-auto-scenes">
             {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
               return (
-                <div
+                <button
                   key={character.relativePath}
+                  type="button"
                   title={`npcs/${character.relativePath}`}
-                  className="project-resource-card project-resource-card-static flex min-w-0 items-center gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-2 text-left text-[#eceeef] select-none cursor-default"
+                  className={`project-resource-card flex min-w-0 items-center gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-2 text-left text-[#eceeef] select-none transition-colors ${
+                    character.relativePath === openPath ? "project-resource-card-active" : ""
+                  }`}
+                  onClick={()=>openCharacter(character.relativePath)}
                 >
                   <CharacterThumbnail imageUrl={imageUrl} label={cleanName} />
                   <span className="min-w-0 flex-1">
@@ -155,7 +162,7 @@ export function CharacterList() {
                       {dirPrefix}
                     </span>
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -163,10 +170,14 @@ export function CharacterList() {
           <div className="flex flex-col gap-1">
             {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
               return (
-                <div
+                <button
                   key={character.relativePath}
+                  type="button"
                   title={`npcs/${character.relativePath}`}
-                  className="project-resource-card project-resource-card-static flex min-w-0 items-center justify-between gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-1.5 text-left text-[#eceeef] select-none cursor-default"
+                  className={`project-resource-card flex min-w-0 items-center justify-between gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-1.5 text-left text-[#eceeef] select-none transition-colors ${
+                    character.relativePath === openPath ? "project-resource-card-active" : ""
+                  }`}
+                  onClick={()=>openCharacter(character.relativePath)}
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <CharacterThumbnail
@@ -188,7 +199,7 @@ export function CharacterList() {
                       {dirPrefix}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

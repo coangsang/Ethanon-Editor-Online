@@ -1,19 +1,29 @@
 import { useState } from 'react';
 import './App.css';
+import { CharacterViewport } from './canvas/CharacterViewport';
 import { Viewport } from './canvas/Viewport';
 import { Icon } from './components/Icon';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { TauriCloseGuard } from './components/TauriCloseGuard';
+import { ViewportTabs } from './components/ViewportTabs';
 import { HierarchyPanel } from './panels/HierarchyPanel';
 import { Inspector } from './panels/Inspector';
 import { ProjectPanel } from './panels/ProjectPanel';
 import { SceneProps } from './panels/SceneProps';
 import { useSceneStore } from './store/sceneStore';
+import { useWorkspaceTabs } from './store/workspaceTabs';
 
 export default function App() {
   const entityCount = useSceneStore(s => s.scene.entities.length);
   const templates = useSceneStore(s => s.templates);
   const projectSprites = useSceneStore(s => s.projectSprites);
+
+  const activeTab = useWorkspaceTabs(s => s.activeTab);
+  const openCharacterPath = useWorkspaceTabs(s => s.characterPath);
+  // The file can be gone after a refresh or after opening another project.
+  const characterExists = useSceneStore(s => s.projectCharacters.some(c => c.relativePath === openCharacterPath));
+  const characterPath = characterExists ? openCharacterPath : null;
+  const showCharacter = characterPath !== null && activeTab === 'character';
 
   const [rightTab, setRightTab] = useState<'inspector' | 'scene'>('inspector');
   const [isHierarchyCollapsed, setIsHierarchyCollapsed] = useState<boolean>(() => {
@@ -250,8 +260,19 @@ export default function App() {
       </div>
 
       {/* Center: Viewport */}
-      <div className="col-start-2 row-start-2 overflow-hidden relative">
-        <Viewport />
+      <div className="col-start-2 row-start-2 overflow-hidden relative flex flex-col">
+        {characterPath !== null && <ViewportTabs characterPath={characterPath} />}
+        <div className="flex-1 min-h-0 relative">
+          {/* Hidden, not unmounted: unmounting would destroy the canvas and unload every texture. */}
+          <div className={`absolute inset-0 ${showCharacter ? 'invisible' : ''}`}>
+            <Viewport />
+          </div>
+          {showCharacter && (
+            <div className="absolute inset-0">
+              <CharacterViewport characterPath={characterPath} />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bottom panel: Project */}

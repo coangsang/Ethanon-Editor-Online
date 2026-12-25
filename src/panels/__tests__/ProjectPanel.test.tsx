@@ -213,7 +213,7 @@ describe('ProjectPanel with Characters tab', () => {
     expect(screen.getByText('.character')).toBeTruthy();
 
     const paladinCard = screen.getByTitle('npcs/Paladin.Character');
-    expect(paladinCard.className).toContain('project-resource-card-static');
+    expect(paladinCard.tagName).toBe('BUTTON');
   });
 
   it('filters characters using the search input', () => {

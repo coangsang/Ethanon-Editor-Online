@@ -43,7 +43,13 @@
   color: var(--workspace-text);
 }
 
+.workspace-ui .workspace-tab-close:hover { background: var(--workspace-border); color: var(--workspace-text); }
+
+.workspace-ui .character-viewport { background: #1a1a2e; color: var(--workspace-text-secondary); }
+
 .workspace-ui .workspace-tab:focus-visible,
+.workspace-ui .workspace-tab-label:focus-visible,
+.workspace-ui .workspace-tab-close:focus-visible,
 .workspace-ui .workspace-collapsed-strip button:focus-visible {
   outline: 2px solid var(--workspace-focus);
   outline-offset: -2px;
@@ -320,7 +326,8 @@
 .entity-list-ui .entity-resource-card-active,
 .sprite-list-ui .sprite-resource-card-active,
 .scene-list-ui .project-resource-card-active,
-.prefab-list-ui .project-resource-card-active {
+.prefab-list-ui .project-resource-card-active,
+.character-list-ui .project-resource-card-active {
   background: #4b4d52;
   border-color: var(--workspace-text-secondary);
   box-shadow: none;
