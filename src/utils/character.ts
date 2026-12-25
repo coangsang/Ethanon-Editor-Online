@@ -159,6 +159,90 @@ function getCharacterObject(
   );
 }
 
+/** Raw properties of the `character` block, or null when the file or block is missing. */
+export function getCharacterProperties(
+  fileName: string,
+  characters: readonly ProjectCharacterEntry[],
+): CharacterObject["properties"] | null {
+  return getCharacterObject(fileName, characters)?.properties ?? null;
+}
+
+/** Copy of `characters` with the blocks of `fileName` replaced by `edit`; the same array when the file is unknown. */
+function editCharacterObjects(
+  characters: ProjectCharacterEntry[],
+  fileName: string,
+  edit: (objects: CharacterObject[]) => CharacterObject[],
+): ProjectCharacterEntry[] {
+  const entry = findCharacterEntry(fileName, characters);
+  if (!entry?.objects) return characters;
+  const objects = edit(entry.objects);
+  if (objects === entry.objects) return characters;
+  return characters.map((character) =>
+    character === entry ? { ...entry, objects } : character,
+  );
+}
+
+/** Merges `patch` into the `character` block; an undefined value removes the property. */
+export function patchCharacterProperties(
+  characters: ProjectCharacterEntry[],
+  fileName: string,
+  patch: Record<string, string | number | boolean | undefined>,
+): ProjectCharacterEntry[] {
+  return editCharacterObjects(characters, fileName, (objects) => {
+    const block = objects.find((object) => object.name === "character");
+    if (!block) return objects;
+    const properties = Object.fromEntries(
+      Object.entries({ ...block.properties, ...patch }).filter(
+        (entry): entry is [string, string | number | boolean] =>
+          entry[1] !== undefined,
+      ),
+    );
+    return objects.map((object) =>
+      object === block ? { ...block, properties } : object,
+    );
+  });
+}
+
+/**
+ * Puts a reference to the `.enml` item named `itemName` in an `equippedItem` slot,
+ * or empties the slot for null. The slot's own properties are dropped, because they
+ * would override those of the referenced item.
+ */
+export function setCharacterEquippedItem(
+  characters: ProjectCharacterEntry[],
+  fileName: string,
+  slot: string,
+  itemName: string | null,
+): ProjectCharacterEntry[] {
+  return editCharacterObjects(characters, fileName, (objects) => {
+    if (itemName === null)
+      return objects.filter((object) => object.name !== slot);
+    const block = {
+      name: slot,
+      properties: { reference: itemName, stackSize: 1 },
+    };
+    return objects.some((object) => object.name === slot)
+      ? objects.map((object) => (object.name === slot ? block : object))
+      : [...objects, block];
+  });
+}
+
+/** `reference` of each filled `equippedItem0`..`equippedItem2` slot (null when it defines its own item). */
+export function getCharacterSlots(
+  fileName: string,
+  characters: readonly ProjectCharacterEntry[],
+): { slot: string; filled: boolean; reference: string | null }[] {
+  const objects = findCharacterEntry(fileName, characters)?.objects;
+  return EQUIPPED_ITEM_SLOTS.map((slot) => {
+    const block = objects?.find((object) => object.name === slot);
+    return {
+      slot,
+      filled: block !== undefined,
+      reference: nonEmptyString(block?.properties.reference),
+    };
+  });
+}
+
 /**
  * `character.properties.name` from the .character file when it exists,
  * otherwise the file's base name without extension (e.g. "blood-priest").
@@ -238,6 +322,12 @@ function findItemProperties(
 ): Record<string, unknown> | null {
   return findItemObjectProperties(items, (o) => o.name === itemName);
 }
+
+const EQUIPPED_ITEM_SLOTS = [
+  "equippedItem0",
+  "equippedItem1",
+  "equippedItem2",
+];
 
 const EQUIPPED_ITEM_TYPE_LABELS: Record<string, string> = {
   armor: "Armor",
@@ -337,6 +427,63 @@ function resolveEquippedProperties(
   return merged;
 }
 
+/** What a character field can hold: a head part or an equipped item type. */
+export type CharacterItemKind =
+  | "hair"
+  | "eyes"
+  | "armor"
+  | "artifact"
+  | "weapon";
+
+export type CharacterItemOption = {
+  /** Value the character file stores: the block name for head parts, `name` for equipment. */
+  key: string;
+  /** `.enml` file that defines the item. */
+  file: string;
+  sprite: string;
+};
+
+function isItemOfKind(
+  properties: Record<string, unknown>,
+  kind: CharacterItemKind,
+): boolean {
+  const type = nonEmptyString(properties.type)?.toLowerCase();
+  const secondaryType = nonEmptyString(
+    properties.secondaryType,
+  )?.toLowerCase();
+  if (kind === "eyes") return type === "head" && secondaryType === "eye";
+  // The game's characters also use class heads (`classSkin`) as `hairSprite`.
+  if (kind === "hair")
+    return (
+      type === "head" &&
+      (secondaryType === "hair" || secondaryType === "classskin")
+    );
+  return type === kind;
+}
+
+/** Items with a sprite that fit `kind`, in item search order. */
+export function getCharacterItemOptions(
+  kind: CharacterItemKind,
+  items: readonly ProjectItemEntry[],
+): CharacterItemOption[] {
+  const isHeadPart = kind === "hair" || kind === "eyes";
+  const seen = new Set<string>();
+  const options: CharacterItemOption[] = [];
+  for (const entry of itemSearchOrder(items)) {
+    for (const { name, properties } of entry.objects ?? []) {
+      const key = isHeadPart ? name : nonEmptyString(properties.name);
+      // Only the first item with a key can be referenced; a later one would show another item.
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const sprite = nonEmptyString(properties.sprite);
+      if (!sprite || sprite.toLowerCase() === "none") continue;
+      if (isItemOfKind(properties, kind))
+        options.push({ key, file: entry.name, sprite });
+    }
+  }
+  return options;
+}
+
 /** `equippedItem0`..`equippedItem2` blocks with an armor, artifact, or weapon `type`, in slot order. */
 export function getCharacterEquippedItems(
   objects:
@@ -346,8 +493,7 @@ export function getCharacterEquippedItems(
   items: readonly ProjectItemEntry[] = [],
 ): CharacterEquippedItem[] {
   const result: CharacterEquippedItem[] = [];
-  for (let i = 0; i <= 2; i++) {
-    const slot = `equippedItem${i}`;
+  for (const slot of EQUIPPED_ITEM_SLOTS) {
     const block = objects?.find((o) => o.name === slot)?.properties;
     const properties = block
       ? resolveEquippedProperties(block, items)

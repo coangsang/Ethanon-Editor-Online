@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { hsvToRgb, rgbToHsv } from '../utils/hsv';
+import { hsvToRgb, isSameRgb, rgbToHsv } from '../utils/hsv';
 import type { Hsv, Rgb } from '../utils/hsv';
 
 /** Distance of the hue handle from the center, in percent of the wheel size (middle of the ring). */
 const HUE_HANDLE_RADIUS = 44.5;
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
-const isSameRgb = (a: Rgb, b: Rgb) =>
-  Math.abs(a.r - b.r) < 0.001 && Math.abs(a.g - b.g) < 0.001 && Math.abs(a.b - b.b) < 0.001;
 
 /** Hue ring around a saturation (x) and brightness (y) square. */
 export function ColorWheel({ label, color: rawColor, onChange }: { label: string; color: Rgb; onChange: (rgb: Rgb) => void }) {

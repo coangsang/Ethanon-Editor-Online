@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Pipette, RotateCcw } from 'lucide-react';
 import { useViewportEyedropper } from '../store/viewportEyedropper';
 import { hexToRgb, isHexColor, rgbToHex } from '../utils/hexColor';
+import { isSameRgb } from '../utils/hsv';
 import { ColorWheel } from './ColorWheel';
 import './ColorControl.css';
 
@@ -28,7 +29,7 @@ function channelGradient(color: EditorColor, channel: keyof EditorColor, directi
   return `linear-gradient(${direction}, ${toCss({ ...base, [channel]: 0 })}, ${toCss({ ...base, [channel]: 1 })})`;
 }
 
-const isSameColor = (a: EditorColor, b: EditorColor) => a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
+const isSameColor = (a: EditorColor, b: EditorColor) => isSameRgb(a, b) && a.a === b.a;
 
 /** Chromium-only screen color picker; missing from the TypeScript DOM types. */
 type EyeDropperConstructor = new () => { open: () => Promise<{ sRGBHex: string }> };

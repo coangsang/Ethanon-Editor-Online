@@ -23,3 +23,8 @@ export function rgbToHsv({ r, g, b }: Rgb): Hsv {
   }
   return { h: h * 60, s: max > 0 ? delta / max : 0, v: max };
 }
+
+/** Equal up to 8-bit rounding, so a color still matches after it was stored as 0xRRGGBB. */
+export function isSameRgb(a: Rgb, b: Rgb): boolean {
+  return Math.abs(a.r - b.r) < 0.003 && Math.abs(a.g - b.g) < 0.003 && Math.abs(a.b - b.b) < 0.003;
+}

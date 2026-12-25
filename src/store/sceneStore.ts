@@ -49,7 +49,7 @@ import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
 import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
 import { clonePastedEntitiesAt, getPastedRoots } from '../utils/pastePlacement';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
-import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo } from '../utils/character';
+import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo, patchCharacterProperties, setCharacterEquippedItem } from '../utils/character';
 
 function customRenderTargetUIDs(entities: EntityInstance[], uid: string, allCharacters: boolean): string[] {
   return allCharacters
@@ -173,6 +173,10 @@ interface SceneStore {
   projectScenes: ProjectSceneEntry[];
   projectPrefabs: ProjectPrefabEntry[];
   projectCharacters: ProjectCharacterEntry[];
+  /** Edits a `.character` file in memory only: no undo history, and lost when the project is read again. */
+  updateCharacterProperties: (fileName: string, patch: Record<string, string | number | boolean | undefined>) => void;
+  /** Like `updateCharacterProperties`, for an `equippedItem` slot; null empties it. */
+  equipCharacterItem: (fileName: string, slot: string, itemName: string | null) => void;
   /** Parsed `.enml` files under the project's `items` folder. */
   projectItems: ProjectItemEntry[];
   prefabThumbnailUrls: Record<string, string>;
@@ -344,6 +348,12 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   projectScenes: [],
   projectPrefabs: [],
   projectCharacters: [],
+  updateCharacterProperties: (fileName, patch) => set(state => ({
+    projectCharacters: patchCharacterProperties(state.projectCharacters, fileName, patch),
+  })),
+  equipCharacterItem: (fileName, slot, itemName) => set(state => ({
+    projectCharacters: setCharacterEquippedItem(state.projectCharacters, fileName, slot, itemName),
+  })),
   projectItems: [],
   prefabThumbnailUrls: {},
   projectSprites: [],

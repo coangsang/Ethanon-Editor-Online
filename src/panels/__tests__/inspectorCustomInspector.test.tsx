@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectCharacterEntry, ProjectItemEntry } from '../../types';
 import { useSceneStore } from '../../store/sceneStore';
@@ -198,10 +198,12 @@ describe('Inspector custom mode', () => {
       loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
       render(<Inspector />);
       openCharacterInspector();
-      const value = screen.getByLabelText(`Field of View: ${fieldOfView} degrees, ${total} degrees total`);
-      expect(value.textContent).toBe(`${fieldOfView}° (${total}° total)`);
-      expect((value.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(56, 189, 248)');
-      expect(value.title).toContain('not sight range');
+      const input = screen.getByLabelText('Field of View') as HTMLInputElement;
+      expect(input.value).toBe(String(fieldOfView));
+      expect(input.readOnly).toBe(false);
+      expect(screen.getByText(`(${total}°)`)).toBeTruthy();
+      expect(screen.getByTitle('Color of the guide in the viewport').style.backgroundColor).toBe('rgb(56, 189, 248)');
+      expect(screen.getByTitle(/not sight range/)).toBeTruthy();
     },
   );
 
@@ -223,9 +225,10 @@ describe('Inspector custom mode', () => {
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
     openCharacterInspector();
-    const value = screen.getByLabelText(`Attack Minimum Distance: ${attackMinimumDistance}`);
-    expect(value.textContent).toBe(String(attackMinimumDistance));
-    expect((value.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(249, 115, 22)');
+    const input = screen.getByLabelText('Attack Minimum Distance') as HTMLInputElement;
+    expect(input.value).toBe(String(attackMinimumDistance));
+    expect(input.readOnly).toBe(false);
+    expect(screen.getByTitle('Color of the guide in the viewport').style.backgroundColor).toBe('rgb(249, 115, 22)');
   });
 
   it.each([{}, { attackMinimumDistance: -1 }, { attackMinimumDistance: '-300' }, { attackMinimumDistance: 'invalid' }])(
@@ -236,7 +239,7 @@ describe('Inspector custom mode', () => {
       loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
       render(<Inspector />);
       openCharacterInspector();
-      expect(screen.queryByLabelText(/^Attack Minimum Distance/)).toBeNull();
+      expect(screen.queryByLabelText('Attack Minimum Distance')).toBeNull();
     },
   );
 
@@ -259,7 +262,9 @@ describe('Inspector custom mode', () => {
       ['Level', properties.level], ['Speed', properties.speed],
       ['Jump Impulse', properties.jumpImpulse], ['Scale', properties.scale],
     ]) {
-      expect(screen.getByLabelText(`${label}: ${Number(value)}`).textContent).toBe(String(Number(value)));
+      const input = screen.getByLabelText(String(label)) as HTMLInputElement;
+      expect(input.value).toBe(String(Number(value)));
+      expect(input.readOnly).toBe(false);
     }
   });
 
@@ -289,7 +294,8 @@ describe('Inspector custom mode', () => {
     loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
     render(<Inspector />);
     openCharacterInspector();
-    const value = screen.getByLabelText(`${resistance} resistance, ${hearts} hearts`);
+    const value = screen.getByLabelText(`${hearts} hearts`);
+    expect((screen.getByLabelText('Resistance') as HTMLInputElement).value).toBe(String(resistance));
     expect(value.textContent).toContain(`x${hearts}`);
     expect(value.querySelector('svg.lucide-heart')).toBeTruthy();
   });
@@ -319,7 +325,7 @@ describe('Inspector custom mode', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText('Identity')).toBeNull();
     expect(screen.getByRole('button', { name: 'Render as Character' })).toBeTruthy();
-    expect(screen.getByText('Blood Priest')).toBeTruthy();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Blood Priest');
     expect(screen.queryByText('Resistance')).toBeNull();
     expect(screen.getByText('npcs/enemies/blood-priest.character')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'entity/blood_priest.png' })).toBeTruthy();
@@ -338,7 +344,7 @@ describe('Inspector custom mode', () => {
     expect(screen.getByText('npcs/enemies/blood-priest.character')).toBeTruthy();
     expect(screen.getByText('Character file not found in project')).toBeTruthy();
     expect(screen.queryByText('blood-priest')).toBeNull();
-    expect(screen.queryByText('Name')).toBeNull();
+    expect(screen.queryByLabelText('Name')).toBeNull();
     expect(screen.queryByRole('button', { name: '(none)' })).toBeNull();
   });
 
@@ -363,17 +369,21 @@ describe('Inspector custom mode', () => {
     loadEntity('character_spawn', 'npcs/enemies/alien.character');
     const { unmount } = render(<Inspector />);
     openCharacterInspector();
-    expect(screen.getByRole('button', { name: 'hair_6.png' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'alien0' }).title).toContain('hair_6.png');
+    expect(screen.getByRole('button', { name: 'Render Hair in viewport' })).toBeTruthy();
     unmount();
 
-    // Hidden when the hair image was not loaded from entities.
+    // Nothing to draw or ping when the hair image was not loaded from entities, but the item stays visible.
     useSceneStore.setState({ templateImageUrls: { 'entity/alien.png': 'blob:alien' } });
     render(<Inspector />);
     openCharacterInspector();
-    expect(screen.queryByText('Hair')).toBeNull();
+    const hair = screen.getByRole('button', { name: 'alien0' }) as HTMLButtonElement;
+    expect(hair.disabled).toBe(true);
+    expect(hair.title).toContain('image not found');
+    expect(screen.queryByRole('button', { name: 'Render Hair in viewport' })).toBeNull();
   });
 
-  it('shows equipped item sprites only when their image is loaded', () => {
+  it('shows equipped items, with a viewport toggle only when their image is loaded', () => {
     const knight: ProjectCharacterEntry = {
       name: 'knight.character',
       relativePath: 'enemies/knight.character',
@@ -392,9 +402,10 @@ describe('Inspector custom mode', () => {
     render(<Inspector />);
     openCharacterInspector();
     expect(screen.getByText('Armor')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'armor_christmas_2022_A.png' })).toBeTruthy();
-    expect(screen.queryByText('Weapon')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'sword.png' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xmas Armor' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Render Armor in viewport' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Sword' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Render Weapon in viewport' })).toBeNull();
   });
 
   it('reports a character entity without a fileName', () => {
@@ -404,7 +415,7 @@ describe('Inspector custom mode', () => {
     expect(screen.getByText('No .character fileName in custom data')).toBeTruthy();
   });
 
-  it('shows eyeColor as a swatch and RGB value, and hides it when unset', () => {
+  it('shows eyeColor as a color bar, and hides it when unset', () => {
     useSceneStore.setState({
       projectCharacters: [{ ...BLOOD_PRIEST, objects: [{
         name: 'character', properties: { eyeColor: 4294901760 },
@@ -414,10 +425,9 @@ describe('Inspector custom mode', () => {
     render(<Inspector />);
     openCharacterInspector();
     expect(screen.getByText('Eye Color')).toBeTruthy();
-    expect(screen.getByText('#FF0000')).toBeTruthy();
-    const swatch = screen.getByRole('button', { name: 'Render Eye Color in viewport' });
-    expect(swatch.style.backgroundColor).toBe('rgb(255, 0, 0)');
-    expect(swatch.title).toContain('eyeColor #FF0000 (multiplied into Eyes)');
+    expect(screen.getByRole('button', { name: 'Eye Color' }).title).toContain('#FF0000');
+    expect(document.querySelector<HTMLElement>('.color-control-bar > span')?.style.backgroundColor).toBe('rgb(255, 0, 0)');
+    expect(screen.getByRole('button', { name: 'Render Eye Color in viewport' })).toBeTruthy();
 
     cleanup();
     useSceneStore.setState({ projectCharacters: [BLOOD_PRIEST] });
@@ -426,22 +436,22 @@ describe('Inspector custom mode', () => {
     expect(screen.queryByText('Eye Color')).toBeNull();
   });
 
-  it('toggles a color from its swatch without hiding the sprite, and Alt-click applies to all', () => {
+  it('shows a color whose eye toggles only the color, and Alt-click applies to all', () => {
     loadCharacters();
     useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [{
       name: 'character', properties: { bodySprite: 'entity/blood_priest.png', bodyColor: 0xff8000 },
     }] }] });
     render(<Inspector />);
     openCharacterInspector();
-    const swatch = screen.getByRole('button', { name: 'Render Color in viewport' }) as HTMLButtonElement;
-    fireEvent.click(swatch);
-    expect(swatch.getAttribute('aria-pressed')).toBe('false');
+    const eye = screen.getByRole('button', { name: 'Render Body Color in viewport' }) as HTMLButtonElement;
+    fireEvent.click(eye);
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
     expect(useSceneStore.getState().customRenderSettings['uid-1']?.fields).toEqual({ bodyColor: false });
     expect(useSceneStore.getState().customRenderSettings['uid-2']).toBeUndefined();
-    fireEvent.click(swatch, { altKey: true });
+    fireEvent.click(eye, { altKey: true });
     expect(useSceneStore.getState().customRenderSettings['uid-2']?.fields?.bodyColor).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Render as Character' }));
-    expect(swatch.disabled).toBe(true);
+    expect(eye.disabled).toBe(true);
   });
 
   it('summarizes closed groups, omits empty ones, and remembers open groups across entities', () => {
@@ -454,10 +464,10 @@ describe('Inspector custom mode', () => {
     const movement = () => screen.getByRole('button', { name: 'Movement' });
     expect(movement().getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByText('speed 5.4 · jump 31')).toBeTruthy();
-    expect(screen.queryByLabelText('Speed: 5.4')).toBeNull();
+    expect(screen.queryByLabelText('Speed')).toBeNull();
     for (const name of ['Stats', 'Combat', 'Sounds']) expect(screen.queryByRole('button', { name })).toBeNull();
     fireEvent.click(movement());
-    expect(screen.getByLabelText('Speed: 5.4')).toBeTruthy();
+    expect(screen.getByLabelText('Speed')).toBeTruthy();
     expect(screen.queryByText('speed 5.4 · jump 31')).toBeNull();
     act(() => useSceneStore.getState().selectEntity('uid-2'));
     if (screen.getByRole('button', { name: 'Character' }).getAttribute('aria-pressed') !== 'true') {
@@ -473,5 +483,165 @@ describe('Inspector custom mode', () => {
     render(<Inspector />);
     fireEvent.click(screen.getByRole('button', { name: 'Character' }));
     expect(screen.getByRole('button', { name: 'Appearance' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shortens very large heart counts', () => {
+    useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [{ name: 'character', properties: { resistance: 999999999 } }] }] });
+    loadEntity('character_spawn', 'npcs/enemies/blood-priest.character');
+    render(<Inspector />);
+    openCharacterInspector();
+    expect((screen.getByLabelText('Resistance') as HTMLInputElement).value).toBe('999999999');
+    expect(screen.getByLabelText('49999999.95 hearts').textContent).toBe('x50M');
+  });
+
+  describe('test edits', () => {
+    const properties = () => useSceneStore.getState().projectCharacters[0].objects![0].properties;
+    function openWith(values: Record<string, string | number | boolean>) {
+      loadCharacters();
+      useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [{ name: 'character', properties: values }] }] });
+      render(<Inspector />);
+      openCharacterInspector();
+    }
+
+    it('edits numbers and text without touching the scene, the history, or the original entry', () => {
+      const original = { name: 'Blood Priest', resistance: 40, speed: 5.4, fieldOfView: 30, damageSound: 'hit.ogg', other: 'kept' };
+      openWith(original);
+      const { scene, history, historyIndex } = useSceneStore.getState();
+      const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      type('Name', 'New name ');
+      type('Resistance', '60.4');
+      type('Speed', '7.25');
+      type('Field of View', '-5');
+      type('Damage sound file', '');
+      expect(properties()).toEqual({ name: 'New name ', resistance: 60, speed: 7.25, fieldOfView: 0, damageSound: '', other: 'kept' });
+      expect(original.name).toBe('Blood Priest');
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('New name ');
+      expect(screen.getByLabelText('Damage sound file')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'Play Damage sound' }) as HTMLButtonElement).disabled).toBe(true);
+      useSceneStore.getState().flushInspectorEdits();
+      expect(useSceneStore.getState().scene).toBe(scene);
+      expect(useSceneStore.getState().history).toBe(history);
+      expect(useSceneStore.getState().historyIndex).toBe(historyIndex);
+    });
+
+    it('draws the edit on every entity that uses the file', () => {
+      openWith({ bodySprite: 'entity/blood_priest.png', bodyColor: 0xffff8000 });
+      fireEvent.click(screen.getByRole('button', { name: 'Body Color' }));
+      fireEvent.click(screen.getByLabelText('Body Color: Red'));
+      expect(properties().bodyColor).toBe(0xffff0000);
+      const state = useSceneStore.getState();
+      const context = { characters: state.projectCharacters };
+      for (const uid of ['uid-1', 'uid-2']) {
+        const entity = state.scene.entities.find(e => e.editorEntityUID === uid)!;
+        expect(resolveEntityRenderTemplate(entity, {}, context)?.compositeBaseColor).toBe(0xff0000);
+      }
+    });
+
+    it('keeps the color row at white and restores the previous color through 8-bit storage', () => {
+      openWith({ bodyColor: 0xff123456 });
+      fireEvent.click(screen.getByRole('button', { name: 'Body Color' }));
+      const hex = screen.getByLabelText('Body Color hex');
+      fireEvent.change(hex, { target: { value: '654321' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Reset Body Color' }));
+      expect(properties().bodyColor).toBe(0xffffffff);
+      fireEvent.click(screen.getByRole('button', { name: 'Restore previous Body Color' }));
+      expect(properties().bodyColor).toBe(0xff123456);
+      fireEvent.change(hex, { target: { value: '000000' } });
+      expect(properties().bodyColor).toBe(0xff000000);
+    });
+
+    it('offers no fields to edit when the file has no character block', () => {
+      loadCharacters();
+      useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [] }] });
+      const before = useSceneStore.getState().projectCharacters;
+      render(<Inspector />);
+      openCharacterInspector();
+      expect((screen.getByLabelText('Name') as HTMLInputElement).readOnly).toBe(true);
+      useSceneStore.getState().updateCharacterProperties('npcs/enemies/blood-priest.character', { speed: 1 });
+      expect(useSceneStore.getState().projectCharacters).toBe(before);
+    });
+
+    const itemFile = (name: string, objects: ProjectItemEntry['objects']): ProjectItemEntry => ({
+      name, relativePath: name, handle: {} as ProjectItemEntry['handle'], objects,
+    });
+    const ITEMS = [
+      itemFile('body-eye.enml', [{ name: 'eyeEvil', properties: { name: 'eyeEvil', type: 'head', secondaryType: 'eye', sprite: 'eye.png' } }]),
+      itemFile('class-heads.enml', [{ name: 'hood2', properties: { name: 'hood2', type: 'head', secondaryType: 'classSkin', sprite: 'hood.png' } }]),
+      itemFile('npc-head.enml', [{ name: 'faceless', properties: { name: 'faceless', type: 'head', secondaryType: 'hair', sprite: 'faceless.png' } }]),
+      itemFile('special-axes.enml', [{ name: 'axe_7', properties: { name: 'Big Axe', type: 'weapon', secondaryType: 'axe', sprite: 'axe.png' } }]),
+    ];
+    const IMAGES = Object.fromEntries(['entity/blood_priest.png', 'eye.png', 'hood.png', 'faceless.png', 'axe.png', 'own.png'].map(file => [file, `blob:${file}`]));
+    const objects = () => useSceneStore.getState().projectCharacters[0].objects!;
+    const drawnLayers = () => {
+      const state = useSceneStore.getState();
+      const template = resolveEntityRenderTemplate(state.scene.entities[0], {}, {
+        characters: state.projectCharacters, items: state.projectItems, templateImageUrls: state.templateImageUrls,
+      });
+      return template?.compositeLayers?.map(layer => layer.spriteFile);
+    };
+
+    it('picks hair and eyes only from fitting items and draws them', () => {
+      useSceneStore.setState({ projectItems: ITEMS, templateImageUrls: IMAGES });
+      openWith({ bodySprite: 'entity/blood_priest.png', hairSprite: 'faceless' });
+      fireEvent.click(screen.getByRole('button', { name: 'Change Hair' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Select Hair' }));
+      expect(dialog.getAllByRole('region').map(region => region.getAttribute('aria-label'))).toEqual(['npc-head.enml', 'class-heads.enml']);
+      expect(dialog.getByRole('button', { name: 'faceless' }).getAttribute('aria-pressed')).toBe('true');
+      expect(dialog.queryByRole('button', { name: 'None' })).toBeNull();
+      fireEvent.change(dialog.getByLabelText('Search items'), { target: { value: 'class' } });
+      expect(dialog.queryByRole('button', { name: 'faceless' })).toBeNull();
+      fireEvent.click(dialog.getByRole('button', { name: 'hood2' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Change Eyes' }));
+      fireEvent.click(screen.getByRole('button', { name: 'eyeEvil' }));
+      expect(properties()).toMatchObject({ hairSprite: 'hood2', eyeSprite: 'eyeEvil' });
+      expect(drawnLayers()).toEqual(['hood.png', 'eye.png']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Change Eyes' }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
+      expect('eyeSprite' in properties()).toBe(false);
+      expect(drawnLayers()).toEqual(['hood.png']);
+    });
+
+    it('equips an item by reference in the first free slot, replaces a custom item, and empties the slot', () => {
+      useSceneStore.setState({ projectItems: ITEMS, templateImageUrls: IMAGES });
+      openWith({ bodySprite: 'entity/blood_priest.png' });
+      const pickAxe = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Change Weapon' }));
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Big Axe' }));
+      };
+      const reference = { reference: 'Big Axe', stackSize: 1 };
+      pickAxe();
+      expect(objects()[1]).toEqual({ name: 'equippedItem0', properties: reference });
+      expect(drawnLayers()).toEqual(['axe.png']);
+
+      const [character] = objects();
+      act(() => useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [
+        character,
+        { name: 'equippedItem1', properties: { name: 'Own', type: 'weapon', sprite: 'own.png', damage: 9 } },
+        { name: 'equippedItem2', properties: { type: 'artifact' } },
+      ] }] }));
+      expect(drawnLayers()).toEqual(['own.png']);
+      pickAxe();
+      expect(objects().map(object => object.name)).toEqual(['character', 'equippedItem1', 'equippedItem2']);
+      expect(objects()[1].properties).toEqual(reference);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Change Weapon' }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
+      expect(objects().map(object => object.name)).toEqual(['character', 'equippedItem2']);
+    });
+
+    it('cannot add an item type when all slots are in use', () => {
+      loadCharacters();
+      useSceneStore.setState({ projectCharacters: [{ ...BLOOD_PRIEST, objects: [
+        { name: 'character', properties: {} },
+        ...[0, 1, 2].map(i => ({ name: `equippedItem${i}`, properties: { type: 'weapon', name: `W${i}` } })),
+      ] }] });
+      render(<Inspector />);
+      openCharacterInspector();
+      expect(screen.getAllByRole('button', { name: 'Change Weapon' })).toHaveLength(3);
+      expect((screen.getByRole('button', { name: 'Change Armor' }) as HTMLButtonElement).disabled).toBe(true);
+    });
   });
 });

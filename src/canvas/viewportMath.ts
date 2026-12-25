@@ -423,7 +423,7 @@ export function clampFrameIndex(spriteFrame: number, frameCount: number) {
   return Math.max(0, Math.min(maxFrame, frame));
 }
 
-export function getAtlasForTemplate(template: EntityTemplate, atlases: Record<string, SpriteAtlas>) {
+export function getAtlasForTemplate(template: Pick<EntityTemplate, 'spriteFile'>, atlases: Record<string, SpriteAtlas>) {
   const basename = template.spriteFile.split('/').pop() ?? template.spriteFile;
   return atlases[template.spriteFile]
     || atlases[`entities/${basename}`]

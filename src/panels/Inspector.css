@@ -327,26 +327,12 @@
   font-size: 11px;
 }
 
-.inspector-ui .character-color-swatch {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  border: 1px solid var(--inspector-text-muted);
-  border-radius: 2px;
-  cursor: pointer;
+.inspector-ui .character-group .color-control-bar {
+  width: 48px;
 }
 
-.inspector-ui .character-color-swatch:hover:not(:disabled) {
-  border-color: var(--inspector-text);
-}
-
-.inspector-ui .character-color-swatch[aria-pressed='false'] {
-  background-image: linear-gradient(to top right, transparent 42%, #000 42% 46%, #fff 46% 54%, #000 54% 58%, transparent 58%);
-}
-
-.inspector-ui .character-color-swatch:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.inspector-ui .character-group .color-control-title {
+  color: var(--inspector-text-secondary);
 }
 
 @media (max-width: 1280px) {

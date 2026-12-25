@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityInstance, ProjectCharacterEntry } from '../../types';
-import {
+import { getCharacterItemOptions,
   CHARACTER_RENDER_ENTITY_NAME_SET,
   getCharacterEntityInfo,
 } from '../character';
@@ -36,5 +36,24 @@ describe('character utils', () => {
   it('exposes CHARACTER_RENDER_ENTITY_NAME_SET for membership checks', () => {
     expect(CHARACTER_RENDER_ENTITY_NAME_SET.has('character_spawn')).toBe(true);
     expect(CHARACTER_RENDER_ENTITY_NAME_SET.has('character_spawn_x')).toBe(false);
+  });
+});
+
+describe('getCharacterItemOptions', () => {
+  const file = (name: string, objects: { name: string; properties: Record<string, string> }[]) =>
+    ({ name, relativePath: name, handle: {} as never, objects });
+
+  it('keeps items that fit, that have a sprite, and that a character file can actually refer to', () => {
+    const items = [
+      file('a.enml', [
+        { name: 'block1', properties: { name: 'Sword', type: 'weapon', sprite: 'a.png' } },
+        { name: 'block2', properties: { name: 'No sprite', type: 'weapon' } },
+        { name: 'block3', properties: { name: 'Vest', type: 'armor', sprite: 'v.png' } },
+      ]),
+      file('b.enml', [{ name: 'block4', properties: { name: 'Sword', type: 'weapon', sprite: 'b.png' } }]),
+    ];
+    expect(getCharacterItemOptions('weapon', items)).toEqual([{ key: 'Sword', file: 'a.enml', sprite: 'a.png' }]);
+    expect(getCharacterItemOptions('armor', items).map(option => option.key)).toEqual(['Vest']);
+    expect(getCharacterItemOptions('hair', items)).toEqual([]);
   });
 });
