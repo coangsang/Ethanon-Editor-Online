@@ -11,6 +11,7 @@ import { useViewportSelection } from './useViewportSelection';
 import { ViewportStatsOverlay } from './ViewportStatsOverlay';
 import { ViewportRuntimeOverlay } from './ViewportRuntimeOverlay';
 import { ViewportZoomControls } from './ViewportZoomControls';
+import { ViewportEyedropperOverlay } from './ViewportEyedropperOverlay';
 import { ViewportCursorCoordinates } from './ViewportCursorCoordinates';
 import { useViewportTextures } from './useViewportTextures';
 import { useCollisionRenderer } from './useCollisionRenderer';
@@ -164,6 +165,7 @@ export function Viewport() {
       <ViewportZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onResetZoom={resetZoom} />
       <ViewportCursorCoordinates refs={refs} appReadyRevision={appReadyRevision} />
       <ViewportStatsOverlay refs={refs} />
+      <ViewportEyedropperOverlay refs={refs} />
       <ViewportRuntimeOverlay runtimeState={runtimeState} onRetry={retryViewport} />
     </div>
   );

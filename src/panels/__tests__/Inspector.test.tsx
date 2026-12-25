@@ -163,7 +163,8 @@ describe('Inspector pending edit interactions', () => {
     expect((screen.getByRole('spinbutton', { name: 'Position X' }) as HTMLInputElement).value).toBe('12');
     expect(screen.getByText('note')).toBeTruthy();
     expect((screen.getByDisplayValue('external') as HTMLInputElement).value).toBe('external');
-    expect((document.querySelector('input[type="color"]') as HTMLInputElement).value).toBe('#ff0000');
+    fireEvent.click(screen.getByRole('button', { name: 'Diffuse Color' }));
+    expect((screen.getByLabelText('Diffuse Color hex') as HTMLInputElement).value).toBe('FF0000');
 
     const frame = screen.getByDisplayValue('2') as HTMLInputElement;
     fireEvent.change(frame, { target: { value: '1' } });
@@ -219,19 +220,31 @@ describe('Inspector pending edit interactions', () => {
     useSceneStore.getState().selectEntity('inline-entity');
     render(<Inspector />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Diffuse Color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Diffuse Color channels' }));
     expect(screen.getByLabelText('Diffuse Color alpha')).toBeTruthy();
     expect(screen.getByLabelText('Diffuse Color A')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('Diffuse Color: Red'));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Diffuse Color' }));
     act(() => vi.advanceTimersByTime(250));
     expect(useSceneStore.getState().scene.entities[0].diffuseColor).toEqual({ r: 1, g: 1, b: 1, a: 1 });
 
-    fireEvent.click(screen.getByRole('button', { name: '0.0 - 1.0' }));
+    fireEvent.change(screen.getByLabelText('Diffuse Color value range'), { target: { value: 'byte' } });
     expect((screen.getByLabelText('Diffuse Color A') as HTMLInputElement).value).toBe('255');
     fireEvent.change(screen.getByLabelText('Diffuse Color A'), { target: { value: '128' } });
     act(() => vi.advanceTimersByTime(250));
     expect(useSceneStore.getState().scene.entities[0].diffuseColor?.a).toBeCloseTo(0.502, 3);
+
+    fireEvent.change(screen.getByLabelText('Diffuse Color opacity'), { target: { value: '0.4' } });
+    expect((screen.getByLabelText('Diffuse Color A') as HTMLInputElement).value).toBe('102');
+    act(() => vi.advanceTimersByTime(500));
+    expect(useSceneStore.getState().scene.entities[0].diffuseColor).toEqual({ r: 1, g: 1, b: 1, a: 0.4 });
+
+    // Reset still works once the edit has been saved into the inline template.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Diffuse Color' }));
+    act(() => vi.advanceTimersByTime(250));
+    expect(useSceneStore.getState().scene.entities[0].diffuseColor).toEqual({ r: 1, g: 1, b: 1, a: 1 });
   });
 
   it('unpacks the entity from refreshed state after flushing pending custom data', () => {
@@ -263,7 +276,7 @@ describe('Inspector pending edit interactions', () => {
     }));
 
     render(<Inspector />);
-    expect(screen.queryByLabelText('Diffuse Color color picker')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Diffuse Color' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Unpack/i }));
 
     const unpacked = useSceneStore.getState().scene.entities[0];

@@ -40,7 +40,7 @@ export function SceneProps() {
         color={{ ...p.ambient, a: 1 }}
         showAlpha={false}
         onChange={({ r, g, b }) => updateSceneProps({ ambient: { r, g, b } })}
-        onReset={() => updateSceneProps({ ambient: { r: 0.5, g: 0.5, b: 0.5 } })}
+        defaultColor={{ r: 0.5, g: 0.5, b: 0.5, a: 1 }}
       />
 
       <div className="scene-section-title text-xs text-gray-500 mt-1 mb-0.5">Light</div>

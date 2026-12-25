@@ -11,7 +11,7 @@ import { SceneProps } from './panels/SceneProps';
 import { useSceneStore } from './store/sceneStore';
 
 export default function App() {
-  const scene = useSceneStore(s => s.scene);
+  const entityCount = useSceneStore(s => s.scene.entities.length);
   const templates = useSceneStore(s => s.templates);
   const projectSprites = useSceneStore(s => s.projectSprites);
 
@@ -243,7 +243,7 @@ export default function App() {
               ▶
             </button>
             <span className="mt-6 text-[10px] font-semibold uppercase text-gray-400 tracking-wider whitespace-nowrap vertical-lr-reverse">
-              Hierarchy ({scene.entities.length})
+              Hierarchy ({entityCount})
             </span>
           </div>
         )}

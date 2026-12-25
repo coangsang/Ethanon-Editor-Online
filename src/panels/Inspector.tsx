@@ -739,10 +739,8 @@ function MaterialSection({ entity, hasFileName, template, currentDiffuseColor }:
           color={localDiffuse}
           showAlpha
           onChange={handleColorChange}
-          onReset={() => {
-            const defaultCol = template?.diffuseColor ?? { r: 1, g: 1, b: 1, a: 1 };
-            handleColorChange(defaultCol);
-          }}
+          // Not the template color: edits are saved into the inline template, so it holds the last edit.
+          defaultColor={{ r: 1, g: 1, b: 1, a: 1 }}
         />
       )}
       <div className="flex items-center gap-2 mt-1">

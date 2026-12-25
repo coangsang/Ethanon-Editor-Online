@@ -63,14 +63,8 @@
   color: var(--scene-text);
 }
 
-.scene-props-ui .color-control-preview,
 .scene-props-ui .color-control-swatch {
   border-color: var(--scene-border);
-}
-
-.scene-props-ui .color-control-preview:focus-within {
-  outline: 2px solid var(--scene-focus);
-  outline-offset: 2px;
 }
 
 .scene-props-ui .color-control-input {

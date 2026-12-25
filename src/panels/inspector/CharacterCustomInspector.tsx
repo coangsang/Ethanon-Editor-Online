@@ -6,6 +6,7 @@ import { readProjectSound } from '../../io/projectFolder';
 import type { ProjectDirectoryHandle } from '../../io/projectFolder';
 import { useSceneStore } from '../../store/sceneStore';
 import type { CharacterRenderField } from '../../utils/entityCustomRenderSettings';
+import { intToHex } from '../../utils/hexColor';
 
 /** Reserve the same eye column for fields that have no viewport effect. */
 function RenderVisibility({ uid, field, label }: { uid: string; field?: CharacterRenderField; label?: string }) {
@@ -146,7 +147,7 @@ function FieldLabel({ label, title }: { label: string; title?: string }) {
 
 type SwatchProps = { uid: string; field: 'bodyColor' | 'eyeColor'; label: string; target: string; color: number };
 
-const formatColor = (color: number) => `#${color.toString(16).padStart(6, '0').toUpperCase()}`;
+const formatColor = (color: number) => intToHex(color).toUpperCase();
 
 /** Color tint of a sprite; clicking it shows or hides the tint in the viewport. */
 function ColorSwatch({ uid, field, label, target, color }: SwatchProps) {
