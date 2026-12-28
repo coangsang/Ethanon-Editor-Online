@@ -132,7 +132,7 @@ function characterIndex(
   return index;
 }
 
-function findCharacterEntry(
+export function findCharacterEntry(
   fileName: string,
   characters: readonly ProjectCharacterEntry[],
 ): ProjectCharacterEntry | null {

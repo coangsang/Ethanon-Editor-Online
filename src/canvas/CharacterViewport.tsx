@@ -7,6 +7,7 @@ import { resolveImageUrl } from "../utils/resolveImageUrl";
 import { useSceneStore } from "../store/sceneStore";
 import { useCharacterRenderer } from "./useCharacterRenderer";
 import { useViewportRefs } from "./useViewportRefs";
+import { ViewportEyedropperOverlay } from "./ViewportEyedropperOverlay";
 import { MAX_ZOOM } from "./viewportMath";
 import type { Bounds } from "./viewportTypes";
 
@@ -165,6 +166,7 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
           {bodySprite ? `Body image not found: ${bodySprite}` : 'This character has no body image'}
         </div>
       )}
+      <ViewportEyedropperOverlay refs={refs} />
     </div>
   );
 }

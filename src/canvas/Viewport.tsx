@@ -12,6 +12,7 @@ import { ViewportStatsOverlay } from './ViewportStatsOverlay';
 import { ViewportRuntimeOverlay } from './ViewportRuntimeOverlay';
 import { ViewportZoomControls } from './ViewportZoomControls';
 import { ViewportEyedropperOverlay } from './ViewportEyedropperOverlay';
+import { useShownCharacterPath } from '../store/workspaceTabs';
 import { ViewportCursorCoordinates } from './ViewportCursorCoordinates';
 import { useViewportTextures } from './useViewportTextures';
 import { useCollisionRenderer } from './useCollisionRenderer';
@@ -39,6 +40,8 @@ export function Viewport() {
   const showCollisions = useSceneStore(s => s.showCollisions);
   const parallaxOriginNormalized = useSceneStore(s => s.parallaxOriginNormalized);
   const parallaxPreviewActive = useSceneStore(s => s.parallaxPreviewActive);
+
+  const isShown = useShownCharacterPath() === null;
 
   const setCamera = useSceneStore(s => s.setCamera);
   const addEntity = useSceneStore(s => s.addEntity);
@@ -165,7 +168,7 @@ export function Viewport() {
       <ViewportZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onResetZoom={resetZoom} />
       <ViewportCursorCoordinates refs={refs} appReadyRevision={appReadyRevision} />
       <ViewportStatsOverlay refs={refs} />
-      <ViewportEyedropperOverlay refs={refs} />
+      {isShown && <ViewportEyedropperOverlay refs={refs} />}
       <ViewportRuntimeOverlay runtimeState={runtimeState} onRetry={retryViewport} />
     </div>
   );

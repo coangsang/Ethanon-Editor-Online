@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useSceneStore } from '../../store/sceneStore';
+import { useWorkspaceTabs } from '../../store/workspaceTabs';
+import type { ProjectCharacterEntry } from '../../types';
 import { HierarchyPanel } from '../HierarchyPanel';
 
 const HIERARCHY_XML = `
@@ -65,6 +67,21 @@ describe('HierarchyPanel interactions', () => {
     expect(windowKeyDown).not.toHaveBeenCalled();
 
     window.removeEventListener('keydown', windowKeyDown);
+  });
+
+  it('does not duplicate in the hidden scene while the character tab is shown', () => {
+    const { panel } = renderHierarchy();
+    act(() => {
+      useSceneStore.getState().selectEntity('parent');
+      useSceneStore.setState({ projectCharacters: [{ name: 'a.character', relativePath: 'a.character' } as ProjectCharacterEntry] });
+      useWorkspaceTabs.getState().openCharacter('a.character');
+    });
+    expect(fireEvent.keyDown(panel, { key: 'd', ctrlKey: true })).toBe(false);
+    expect(useSceneStore.getState().scene.entities).toHaveLength(3);
+    act(() => {
+      useWorkspaceTabs.getState().closeCharacter();
+      useSceneStore.setState({ projectCharacters: [] });
+    });
   });
 
   it('leaves copy and paste keys unhandled so the browser fires clipboard events', () => {

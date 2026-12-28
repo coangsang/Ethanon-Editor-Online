@@ -11,19 +11,18 @@ import { Inspector } from './panels/Inspector';
 import { ProjectPanel } from './panels/ProjectPanel';
 import { SceneProps } from './panels/SceneProps';
 import { useSceneStore } from './store/sceneStore';
-import { useWorkspaceTabs } from './store/workspaceTabs';
+import { useShownCharacterPath, useWorkspaceTabs } from './store/workspaceTabs';
 
 export default function App() {
   const entityCount = useSceneStore(s => s.scene.entities.length);
   const templates = useSceneStore(s => s.templates);
   const projectSprites = useSceneStore(s => s.projectSprites);
 
-  const activeTab = useWorkspaceTabs(s => s.activeTab);
   const openCharacterPath = useWorkspaceTabs(s => s.characterPath);
   // The file can be gone after a refresh or after opening another project.
   const characterExists = useSceneStore(s => s.projectCharacters.some(c => c.relativePath === openCharacterPath));
   const characterPath = characterExists ? openCharacterPath : null;
-  const showCharacter = characterPath !== null && activeTab === 'character';
+  const shownCharacterPath = useShownCharacterPath();
 
   const [rightTab, setRightTab] = useState<'inspector' | 'scene'>('inspector');
   const [isHierarchyCollapsed, setIsHierarchyCollapsed] = useState<boolean>(() => {
@@ -264,12 +263,12 @@ export default function App() {
         {characterPath !== null && <ViewportTabs characterPath={characterPath} />}
         <div className="flex-1 min-h-0 relative">
           {/* Hidden, not unmounted: unmounting would destroy the canvas and unload every texture. */}
-          <div className={`absolute inset-0 ${showCharacter ? 'invisible' : ''}`}>
+          <div className={`absolute inset-0 ${shownCharacterPath !== null ? 'invisible' : ''}`}>
             <Viewport />
           </div>
-          {showCharacter && (
+          {shownCharacterPath !== null && (
             <div className="absolute inset-0">
-              <CharacterViewport characterPath={characterPath} />
+              <CharacterViewport characterPath={shownCharacterPath} />
             </div>
           )}
         </div>

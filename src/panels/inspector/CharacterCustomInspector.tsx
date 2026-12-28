@@ -5,6 +5,7 @@ import type { EntityInstance } from '../../types';
 import { readProjectSound } from '../../io/projectFolder';
 import type { ProjectDirectoryHandle } from '../../io/projectFolder';
 import { useSceneStore } from '../../store/sceneStore';
+import { useWorkspaceTabs } from '../../store/workspaceTabs';
 import type { CharacterRenderField } from '../../utils/entityCustomRenderSettings';
 import { hexToRgb, intToHex, rgbToHex } from '../../utils/hexColor';
 import { ColorControl } from '../../components/ColorControl';
@@ -12,11 +13,11 @@ import { ItemPickerModal } from '../../components/ItemPickerModal';
 import { SpritePickerModal } from '../../components/SpritePickerModal';
 import { AxisNumberInput } from './InspectorControls';
 
-/** Reserve the same eye column for fields that have no viewport effect. */
-function RenderVisibility({ uid, field, label }: { uid: string; field?: CharacterRenderField; label?: string }) {
-  const settings = useSceneStore(s => s.customRenderSettings[uid]);
+/** Reserve the same eye column for fields that have no viewport effect, or (null `uid`) no scene entity to toggle. */
+function RenderVisibility({ uid, field, label }: { uid: string | null; field?: CharacterRenderField; label?: string }) {
+  const settings = useSceneStore(s => s.customRenderSettings[uid ?? '']);
   const setFieldEnabled = useSceneStore(s => s.setCharacterRenderFieldEnabled);
-  if (!field) return <span className="w-4 shrink-0" aria-hidden="true" />;
+  if (!field || uid === null) return <span className="w-4 shrink-0" aria-hidden="true" />;
   const enabled = settings?.fields?.[field] !== false;
   return (
     <button
@@ -138,7 +139,7 @@ export function SoundRow({ label, fileName, rootHandle, onChange }: {
   );
 }
 import { ATTACK_MINIMUM_DISTANCE_COLOR, FIELD_OF_VIEW_COLOR } from '../../canvas/entityCustomRender';
-import { getCharacterEntityInfo, getCharacterProperties, getCharacterSlots } from '../../utils/character';
+import { findCharacterEntry, getCharacterEntityInfo, getCharacterProperties, getCharacterSlots } from '../../utils/character';
 import type { CharacterItemKind } from '../../utils/character';
 import { resolveImageUrl } from '../../utils/resolveImageUrl';
 
@@ -180,7 +181,7 @@ function FieldGroup({ title, summary, open, onToggle, children }: {
 
 /** Same button as the Sprite field of the default Inspector (it pings the sprite), plus a button that opens a picker. */
 function SpriteRow({ uid, field, label, text, sprite, title, renderPicker, pickerDisabled }: {
-  uid: string;
+  uid: string | null;
   /** Without it (nothing to draw) there is no viewport toggle. */
   field?: CharacterRenderField;
   label: string;
@@ -223,7 +224,7 @@ function SpriteRow({ uid, field, label, text, sprite, title, renderPicker, picke
 
 /** A field that names an `.enml` item. */
 function ItemRow({ uid, field, kind, label, name, sprite, current, allowNone = true, onChange, pickerDisabled }: {
-  uid: string; field: CharacterRenderField; kind: CharacterItemKind; label: string;
+  uid: string | null; field: CharacterRenderField; kind: CharacterItemKind; label: string;
   name: string | null; sprite: string | null;
   /** Picker key of the current item, or null when it is not one of the project's items. */
   current: string | null;
@@ -266,8 +267,19 @@ const WHITE = { r: 1, g: 1, b: 1, a: 1 };
 
 /** A tint multiplied into a sprite; null (white) draws the sprite unchanged. */
 function ColorRow({ uid, field, label, color, onChange }: {
-  uid: string; field: 'bodyColor' | 'eyeColor'; label: string; color: number | null; onChange: (color: number) => void;
+  uid: string | null; field: 'bodyColor' | 'eyeColor'; label: string; color: number | null;
+  /** Without it the color is only shown. */
+  onChange?: (color: number) => void;
 }) {
+  if (!onChange) {
+    const hex = color === null ? '#FFFFFF' : intToHex(color).toUpperCase();
+    return (
+      <FieldRow label={label} visibility={<RenderVisibility uid={uid} field={field} label={label} />}>
+        <span className="shrink-0 font-mono text-[10px] text-gray-300">{hex}</span>
+        <span className="color-control-bar" title={`${label} ${hex}`} style={{ flex: 1, backgroundColor: hex }} />
+      </FieldRow>
+    );
+  }
   return (
     <div className="flex items-start gap-2">
       <span className="h-6 shrink-0 inline-flex items-center">
@@ -295,7 +307,8 @@ function NumberRow({ label, name = label, badge, value, step = 1, min, onChange,
   value: number | null;
   step?: number;
   min?: number;
-  onChange: (value: number) => void;
+  /** Without it the number is read-only. */
+  onChange?: (value: number) => void;
   visibility?: ReactNode;
   title?: string;
   children?: ReactNode;
@@ -310,7 +323,8 @@ function NumberRow({ label, name = label, badge, value, step = 1, min, onChange,
           value={value}
           step={step}
           min={min}
-          onChange={next => onChange(min === undefined ? next : Math.max(min, next))}
+          readOnly={!onChange}
+          onChange={onChange && (next => onChange(min === undefined ? next : Math.max(min, next)))}
           ariaLabel={name}
           title={title ?? `${name}: ${value}`}
         />
@@ -329,8 +343,14 @@ function GuideColor({ color }: { color: number }) {
 const formatHearts = (hearts: number) =>
   new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(hearts);
 
-/** Custom Inspector for entities drawn from a `.character` file (customData `fileName`). */
-export function CharacterCustomInspector({ entity }: { entity: EntityInstance }) {
+/**
+ * Custom Inspector for entities drawn from a `.character` file (customData `fileName`).
+ *
+ * Many scenes share one file, so a scene entity only shows its values and offers to open the
+ * character tab. That tab passes its preview entity and `editable`; the viewport toggles belong
+ * to scene entities and are left out there.
+ */
+export function CharacterCustomInspector({ entity, editable = false }: { entity: EntityInstance; editable?: boolean }) {
   const characters = useSceneStore(s => s.projectCharacters);
   const items = useSceneStore(s => s.projectItems);
   const templateImageUrls = useSceneStore(s => s.templateImageUrls);
@@ -341,17 +361,21 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
   const setFieldEnabled = useSceneStore(s => s.setCharacterRenderFieldEnabled);
   const updateProperties = useSceneStore(s => s.updateCharacterProperties);
   const equipItem = useSceneStore(s => s.equipCharacterItem);
+  const openCharacter = useWorkspaceTabs(s => s.openCharacter);
   const [openGroups, setOpenGroups] = useState(readOpenGroups);
-  const uid = entity.editorEntityUID;
+  const uid = editable ? null : entity.editorEntityUID;
   const info = useMemo(() => getCharacterEntityInfo(entity, characters, items), [entity, characters, items]);
   // Text fields edit the raw text, which `info` trims or replaces with a fallback.
+  const entry = info && findCharacterEntry(info.fileName, characters);
   const properties = info ? getCharacterProperties(info.fileName, characters) : null;
+  const canEdit = editable && properties !== null;
   const rawText = (key: string) => typeof properties?.[key] === 'string' ? properties[key] : null;
-  /** Changes every entity that uses this file. */
-  const edit = (key: string) => (value: string | number | undefined) => { if (info) updateProperties(info.fileName, { [key]: value }); };
-  const editInteger = (key: string) => (value: number) => edit(key)(Math.round(value));
+  const setProperty = (key: string, value: string | number | undefined) => { if (info) updateProperties(info.fileName, { [key]: value }); };
+  /** Handler that changes every entity that uses this file; undefined makes the field read-only. */
+  const edit = (key: string) => canEdit ? (value: string | number | undefined) => setProperty(key, value) : undefined;
+  const editInteger = (key: string) => canEdit ? (value: number) => setProperty(key, Math.round(value)) : undefined;
   /** Character colors are uint 0xAARRGGBB; opaque alpha also keeps black apart from 0, the unset value. */
-  const editColor = (key: string) => (rgb: number) => edit(key)((0xff000000 | rgb) >>> 0);
+  const editColor = (key: string) => canEdit ? (rgb: number) => setProperty(key, (0xff000000 | rgb) >>> 0) : undefined;
   const groupProps = (id: GroupId) => ({
     open: openGroups[id],
     onToggle: () => {
@@ -369,7 +393,7 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
   const header = (
     <div className="inspector-section px-3 py-2 border-b border-gray-700">
       <div className="flex items-center gap-2">
-        <button
+        {uid === null ? <span className="w-4 shrink-0" aria-hidden="true" /> : <button
           type="button"
           aria-label="Render as Character"
           aria-pressed={renderEnabled}
@@ -378,11 +402,11 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
           className="inspector-icon-button w-4 h-4 shrink-0 inline-flex items-center justify-center cursor-pointer"
         >
           {renderEnabled ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
-        </button>
+        </button>}
         {info?.found
-          ? <TextField label="Name" value={rawText('name') ?? ''} placeholder={info.name} onChange={properties ? edit('name') : undefined} />
+          ? <TextField label="Name" value={rawText('name') ?? ''} placeholder={info.name} onChange={edit('name')} />
           : <span className="flex-1 min-w-0 truncate text-[13px] text-gray-200 font-semibold">Character</span>}
-        {info?.found && (
+        {info?.found && uid !== null && (
           <button
             type="button"
             aria-label="Render Name in viewport"
@@ -397,9 +421,21 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
         )}
       </div>
       {info && (
-        <div className="pl-6 mt-1 truncate text-[10px] text-gray-400 font-mono" title={info.fileName}>{info.fileName}</div>
+        <div className="pl-6 mt-1 flex items-center gap-2">
+          <span className="flex-1 min-w-0 truncate text-[10px] text-gray-400 font-mono" title={info.fileName}>{info.fileName}</span>
+          {!editable && entry && (
+            <button
+              type="button"
+              onClick={() => openCharacter(entry.relativePath)}
+              title="Open this character in its own tab to edit it. The file is shared by every entity that uses it."
+              className="inspector-button shrink-0 flex items-center gap-1 rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-[10px] font-semibold text-gray-300 hover:bg-gray-700 hover:text-gray-100 transition-colors"
+            >
+              <Pencil size={12} aria-hidden="true" /> Edit
+            </button>
+          )}
+        </div>
       )}
-      {properties && (
+      {canEdit && (
         <div className="pl-6 text-[10px] text-amber-400" title="Edits apply to every entity that uses this file. They have no undo, are not written to the file, and are lost on project refresh.">
           Test edits: not saved
         </div>
@@ -439,13 +475,13 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
           text={info.bodySprite}
           sprite={info.bodySprite}
           title={info.bodySprite ? `${info.bodySprite} — Ping Sprite in Project Panel` : '(none)'}
-          renderPicker={properties ? close => (
+          renderPicker={canEdit ? close => (
             <SpritePickerModal
               isOpen
               onClose={close}
               currentSprite={info.bodySprite}
               onSelect={sprite => {
-                edit('bodySprite')(sprite);
+                setProperty('bodySprite', sprite);
                 close();
               }}
             />
@@ -464,7 +500,7 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
           sprite={info.hairSprite}
           current={info.hairName}
           allowNone={false}
-          onChange={properties ? key => edit('hairSprite')(key ?? undefined) : undefined}
+          onChange={canEdit ? key => setProperty('hairSprite', key ?? undefined) : undefined}
         />
         <ItemRow
           uid={uid}
@@ -474,7 +510,7 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
           name={info.eyeName}
           sprite={info.eyeSprite}
           current={info.eyeName}
-          onChange={properties ? key => edit('eyeSprite')(key ?? undefined) : undefined}
+          onChange={canEdit ? key => setProperty('eyeSprite', key ?? undefined) : undefined}
         />
         {properties && (properties.eyeColor !== undefined || info.eyeName) && (
           <ColorRow uid={uid} field="eyeColor" label="Eye Color" color={info.eyeColor} onChange={editColor('eyeColor')} />
@@ -493,7 +529,7 @@ export function CharacterCustomInspector({ entity }: { entity: EntityInstance })
               name={name}
               sprite={sprite}
               current={slots.find(entry => entry.slot === slot)?.reference ?? null}
-              onChange={properties ? key => { if (slot) equipItem(info.fileName, slot, key); } : undefined}
+              onChange={canEdit ? key => { if (slot) equipItem(info.fileName, slot, key); } : undefined}
               pickerDisabled={slot ? undefined : 'All 3 equipment slots are in use'}
             />
           ));

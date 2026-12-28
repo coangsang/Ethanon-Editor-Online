@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Icon } from '../components/Icon';
 import './Inspector.css';
 import type { CollisionCompoundShape, CollisionPolygonVertex, CollisionShape, CustomDataRefType, CustomDataValue, CustomDataVariable, CustomDataVectorValue, EntityInstance, EntityPhysicsConfig, EntityTemplate, SpriteAtlas } from '../types';
 import { useSceneStore } from '../store/sceneStore';
+import { useShownCharacterPath } from '../store/workspaceTabs';
+import { createCharacterPreviewScene } from '../canvas/useCharacterRenderer';
 import { applyPhysicsToEntity, createDefaultPhysics, entityHasFileNameTag, getTemplateKey, resolveEntityTemplate, resolveExternalTemplate, unpackEntityInstance } from '../utils/entityTemplate';
 import {
   compoundsEqual,
@@ -31,6 +33,7 @@ import { RevoluteJointsSection } from './inspector/RevoluteJointsSection';
 import { AxisNumberInput, CheckInput } from './inspector/InspectorControls';
 import { ENTITY_CUSTOM_INSPECTOR_LABELS, getEntityCustomInspectorKind } from './inspector/entityCustomInspectors';
 import { EntityCustomInspector } from './inspector/EntityCustomInspector';
+import { CharacterCustomInspector } from './inspector/CharacterCustomInspector';
 import { transformEventBus } from '../store/TransformEventBus';
 
 function isVectorValue(value: CustomDataValue): value is CustomDataVectorValue {
@@ -1543,7 +1546,21 @@ function CustomDataSection({ entity, customData }: {
   );
 }
 
+/** Inspector of the character tab: edits the open file instead of a scene entity. */
+function CharacterFileInspector({ characterPath }: { characterPath: string }) {
+  const entity = useMemo(() => createCharacterPreviewScene(characterPath).entities[0], [characterPath]);
+  return (
+    <div className="inspector-ui h-full bg-gray-900 flex flex-col overflow-y-auto hierarchy-scrollbar">
+      <div className="inspector-header px-3 py-2 border-b border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+        Character
+      </div>
+      <CharacterCustomInspector key={characterPath} entity={entity} editable />
+    </div>
+  );
+}
+
 export function Inspector() {
+  const shownCharacterPath = useShownCharacterPath();
   const selectedUIDs = useSceneStore(s => s.selectedUIDs);
   const scene = useSceneStore(s => s.scene);
   const deleteSelected = useSceneStore(s => s.deleteSelected);
@@ -1558,6 +1575,8 @@ export function Inspector() {
   const [exportPrefabEntityUid, setExportPrefabEntityUid] = useState<string | null>(null);
   // Editor-only view preference; kept while the Inspector is mounted, not saved to the scene.
   const [customInspectorMode, setCustomInspectorMode] = useState(false);
+
+  if (shownCharacterPath !== null) return <CharacterFileInspector characterPath={shownCharacterPath} />;
 
   const selectedUID = selectedUIDs[0] ?? null;
   const entity = scene.entities.find(e => e.editorEntityUID === selectedUID);

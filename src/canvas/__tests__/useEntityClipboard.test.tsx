@@ -5,6 +5,8 @@ import { StrictMode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseClipboardEntities } from '../../io/clipboardEntities';
 import { useSceneStore } from '../../store/sceneStore';
+import { useWorkspaceTabs } from '../../store/workspaceTabs';
+import type { ProjectCharacterEntry } from '../../types';
 import { useEntityClipboard } from '../useEntityClipboard';
 
 const ENTITY_XML = '<Entity id="1" editorEntityUID="a"><EntityName>a.ent</EntityName><Position x="1" y="2" z="0" angle="0" /><Entity><FileName>a.ent</FileName></Entity></Entity>';
@@ -63,6 +65,20 @@ describe('useEntityClipboard', () => {
     useSceneStore.setState({ pasteMode: 'immediate', placingClipboard: null });
     window.getSelection()?.removeAllRanges();
     cleanup();
+  });
+
+  it('leaves the hidden scene alone while the character tab is shown', () => {
+    const xml = fireClipboard('copy').written!;
+    useSceneStore.setState({ projectCharacters: [{ name: 'a.character', relativePath: 'a.character' } as ProjectCharacterEntry] });
+    useWorkspaceTabs.getState().openCharacter('a.character');
+    expect(fireClipboard('copy').written).toBeUndefined();
+    fireClipboard('cut');
+    fireClipboard('paste', document.body, xml);
+    expect(entityCount()).toBe(1);
+    useWorkspaceTabs.getState().closeCharacter();
+    fireClipboard('cut');
+    expect(entityCount()).toBe(0);
+    useSceneStore.setState({ projectCharacters: [] });
   });
 
   it('copies the selection as XML and pastes it once per event', () => {

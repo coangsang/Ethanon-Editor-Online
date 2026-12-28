@@ -2,6 +2,7 @@
 import { useCallback, useEffect } from "react";
 import * as PIXI from "pixi.js";
 import { isPlacing, useSceneStore } from "../store/sceneStore";
+import { getShownCharacterPath } from "../store/workspaceTabs";
 import {
   getAllDescendantUIDs,
   type WorldTransformPatch,
@@ -997,6 +998,13 @@ export function useViewportInteractions({
         targetEl?.isContentEditable
       )
         return;
+
+      // These shortcuts act on the scene, which is hidden behind the character tab.
+      if (getShownCharacterPath() !== null) {
+        // Still keep the browser from bookmarking the page or selecting all of its text.
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[ad]$/i.test(e.key)) e.preventDefault();
+        return;
+      }
 
       const store = useSceneStore.getState();
 

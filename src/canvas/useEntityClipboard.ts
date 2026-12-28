@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { useSceneStore } from '../store/sceneStore';
+import { getShownCharacterPath } from '../store/workspaceTabs';
 import { screenToWorld } from './viewportMath';
 
 // Text fields own their clipboard events.
@@ -8,7 +9,8 @@ const CLIPBOARD_OWNER_SELECTOR = 'input, textarea, [contenteditable]:not([conten
 
 function isOwnedElsewhere(event: ClipboardEvent): boolean {
   // An open dialog covers the scene: focus inside it may sit on the body, so check for the dialog itself.
-  return event.defaultPrevented || document.querySelector('[aria-modal="true"]') !== null
+  // The character tab hides the scene, so nothing in it may be copied, cut, or pasted unseen.
+  return event.defaultPrevented || getShownCharacterPath() !== null || document.querySelector('[aria-modal="true"]') !== null
     || [event.target, document.activeElement].some(
       node => node instanceof Element && node.closest(CLIPBOARD_OWNER_SELECTOR) !== null,
     );

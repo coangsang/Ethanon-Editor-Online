@@ -3,6 +3,8 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { useViewportInteractions } from '../useViewportInteractions';
 import { useSceneStore } from '../../store/sceneStore';
+import { useWorkspaceTabs } from '../../store/workspaceTabs';
+import type { ProjectCharacterEntry } from '../../types';
 import { DEFAULT_VIEWPORT_ZOOM } from '../viewportMath';
 import type { ViewportRefs } from '../viewportTypes';
 
@@ -113,6 +115,32 @@ describe('Viewport Fit Scene keyboard shortcut', () => {
     unmountHook = result.unmount;
     return refs;
   }
+
+  it('runs no scene shortcut while the character tab is shown', () => {
+    setupHook();
+    const original = useSceneStore.getState();
+    const actions = { deleteSelected: vi.fn(), duplicateSelected: vi.fn(), undo: vi.fn(), redo: vi.fn(), setTool: vi.fn() };
+    useSceneStore.setState({ ...actions, selectedUIDs: ['a'], projectCharacters: [{ name: 'a.character', relativePath: 'a.character' } as ProjectCharacterEntry] });
+    const press = (key: string, ctrlKey = false) => {
+      const event = new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const pressAll = () => {
+      for (const key of ['Delete', '0', 'w']) press(key);
+      return ['z', 'y', 'd'].map(key => press(key, true));
+    };
+    useWorkspaceTabs.getState().openCharacter('a.character');
+    // Ctrl+D must still not reach the browser's bookmark dialog.
+    expect(pressAll()).toEqual([false, false, true]);
+    for (const action of [...Object.values(actions), fitSpy]) expect(action).not.toHaveBeenCalled();
+
+    useWorkspaceTabs.getState().showTab('scene');
+    pressAll();
+    for (const action of [...Object.values(actions), fitSpy]) expect(action).toHaveBeenCalledTimes(1);
+    useWorkspaceTabs.getState().closeCharacter();
+    useSceneStore.setState(original);
+  });
 
   it('triggers fitViewToScene when pressing key "0"', () => {
     setupHook();

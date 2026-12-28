@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSceneStore } from '../store/sceneStore';
+import { getShownCharacterPath } from '../store/workspaceTabs';
 import type { EntityInstance } from '../types';
 import { compareHierarchyOrder, getAllDescendantUIDs } from '../utils/sceneHierarchy';
 
@@ -610,7 +611,8 @@ export function HierarchyPanel({ onToggleCollapse }: HierarchyPanelProps = {}) {
     } else if (isCtrl && (e.key === 'd' || e.key === 'D')) {
       e.preventDefault();
       e.stopPropagation();
-      duplicateSelected();
+      // As for the viewport shortcuts: the character tab hides the scene.
+      if (getShownCharacterPath() === null) duplicateSelected();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       selectEntity(null);
