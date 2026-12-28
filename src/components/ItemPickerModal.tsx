@@ -55,7 +55,7 @@ export function ItemPickerModal({ kind, title, current, allowNone, onSelect, onC
   return (
     <PickerDialog title={title} onClose={onClose}>
       <div className="absolute inset-0 flex flex-col">
-        <div className="px-4 py-2 flex items-center gap-2 border-b border-gray-700">
+        <div className="px-4 py-2 flex items-center gap-2 border-b border-[#46484d]">
           <input
             type="text"
             autoFocus
@@ -70,7 +70,7 @@ export function ItemPickerModal({ kind, title, current, allowNone, onSelect, onC
               type="button"
               aria-pressed={current === null}
               onClick={() => onSelect(null)}
-              className="shrink-0 px-3 py-1 rounded border border-gray-700 bg-gray-800 text-xs text-gray-300 cursor-pointer hover:bg-gray-700"
+              className="picker-dialog-button shrink-0 px-3 py-1 text-xs"
             >
               None
             </button>
@@ -78,13 +78,13 @@ export function ItemPickerModal({ kind, title, current, allowNone, onSelect, onC
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-3">
           {groups.length === 0 && (
-            <p className="py-8 text-center text-xs text-gray-400">
+            <p className="py-8 text-center text-xs text-[#a2a5aa]">
               {options.length === 0 ? 'The project has no items for this field.' : 'No items match the search.'}
             </p>
           )}
           {groups.map(([file, group]) => (
             <section key={file} aria-label={file}>
-              <h3 className="sticky top-0 z-10 py-2 bg-gray-900 text-[11px] font-mono text-gray-400">{file} ({group.length})</h3>
+              <h3 className="sticky top-0 z-10 py-2 bg-[#252629] text-[11px] font-mono text-[#a2a5aa]">{file} ({group.length})</h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
                 {group.map(option => {
                   const url = resolveImageUrl(imageUrls, option.sprite);

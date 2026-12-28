@@ -1,0 +1,49 @@
+.picker-dialog {
+  background: #252629;
+  border-color: #46484d;
+  color: #eceeef;
+}
+
+.picker-dialog .picker-dialog-bar {
+  background: #2c2d30;
+  border-color: #46484d;
+}
+
+.picker-dialog .picker-dialog-button {
+  border: 1px solid #46484d;
+  border-radius: 4px;
+  background: #303135;
+  color: #bec1c5;
+  cursor: pointer;
+}
+
+.picker-dialog .picker-dialog-button:hover {
+  background: #3a3c40;
+  color: #eceeef;
+}
+
+.picker-dialog .picker-dialog-button[aria-pressed='true'] {
+  border-color: #bec1c5;
+  background: #4b4d52;
+  color: #eceeef;
+}
+
+.picker-dialog .editor-input {
+  border-color: #46484d;
+  background: #303135;
+  color: #eceeef;
+}
+
+.picker-dialog .editor-input:focus {
+  border-color: #d2d5db;
+}
+
+/* The shared pattern is navy; keep its shape and only replace the two colors. */
+.picker-dialog .bg-checkerboard {
+  background-color: #1c1d1f;
+  background-image:
+    linear-gradient(45deg, #303135 25%, transparent 25%),
+    linear-gradient(-45deg, #303135 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #303135 75%),
+    linear-gradient(-45deg, transparent 75%, #303135 75%);
+}
