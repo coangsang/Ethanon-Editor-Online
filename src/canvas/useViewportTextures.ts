@@ -18,6 +18,12 @@ import type { RenderFrame, ViewportRefs } from './viewportTypes';
 import { computeCompositeLayout } from './compositeLayout';
 import { ViewportTextureAssetManager, type AssetLoadResult } from './ViewportTextureAssetManager';
 
+// Shared by every viewport: PIXI.Assets has one cache, so one viewport must not unload an image another still draws.
+const assetManager = new ViewportTextureAssetManager<PIXI.Texture>(
+  url => PIXI.Assets.load<PIXI.Texture>({ src: url, parser: 'loadTextures' }),
+  url => PIXI.Assets.unload(url),
+);
+
 async function releaseLease(lease: AssetLoadResult<PIXI.Texture>, reason: string) {
   try {
     await lease.release();
@@ -118,10 +124,6 @@ export function useViewportTextures({
   customRenderContext,
 }: UseViewportTexturesParams) {
   const [textureRevision, setTextureRevision] = useState(0);
-  const [assetManager] = useState(() => new ViewportTextureAssetManager<PIXI.Texture>(
-    url => PIXI.Assets.load<PIXI.Texture>({ src: url, parser: 'loadTextures' }),
-    url => PIXI.Assets.unload(url),
-  ));
   const activeLeaseRef = useRef<AssetLoadResult<PIXI.Texture> | null>(null);
   const deferredCleanupRef = useRef(new Map<number, DeferredTextureCleanup>());
   // Composite render frames keyed by their layers' frame textures.
@@ -272,7 +274,7 @@ export function useViewportTextures({
 
     void load();
     return () => { cancelled = true; };
-  }, [assetManager, refs, templateImageUrls, templates, sceneEntities, placingTemplate, customRenderContext]);
+  }, [refs, templateImageUrls, templates, sceneEntities, placingTemplate, customRenderContext]);
 
   useEffect(() => () => {
     generationRef.current++;
@@ -299,7 +301,7 @@ export function useViewportTextures({
     compositeFrameMapRef.current.clear();
     refs.baseTextureMapRef.current.clear();
     refs.textureUrlMapRef.current.clear();
-  }, [assetManager, refs]);
+  }, [refs]);
 
   const getSingleRenderFrame = useCallback((template: RenderTemplate, requestedFrame: number): RenderFrame => {
     const spriteFrame = template.renderFirstFrameOnly ? 0 : requestedFrame;

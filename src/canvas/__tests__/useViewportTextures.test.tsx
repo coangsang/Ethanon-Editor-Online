@@ -72,6 +72,25 @@ afterEach(() => {
 });
 
 describe('useViewportTextures transactional commits', () => {
+  it('keeps an image loaded until no viewport uses it', async () => {
+    pixiAssets.load.mockResolvedValue({ source: {}, destroy: vi.fn() });
+    const firstProps = hookProps(createTextureRefs(), 'shared-url');
+    const first = renderHook(() => useViewportTextures(firstProps));
+    const refs = createTextureRefs();
+    const props = hookProps(refs, 'shared-url');
+    const second = renderHook(() => useViewportTextures(props));
+    await waitFor(() => expect(second.result.current.textureRevision).toBe(1));
+
+    first.unmount();
+    await act(async () => {});
+    expect(pixiAssets.unload).not.toHaveBeenCalled();
+    expect(refs.baseTextureMapRef.current.has('hero.png')).toBe(true);
+
+    second.unmount();
+    await waitFor(() => expect(pixiAssets.unload).toHaveBeenCalledWith('shared-url'));
+    expect(pixiAssets.load).toHaveBeenCalledOnce();
+  });
+
   it.each([false, true])('omits hidden body pixels, keeps overlays (%s), and separates cached frames', async withOverlay => {
     const context = { drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn() };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
