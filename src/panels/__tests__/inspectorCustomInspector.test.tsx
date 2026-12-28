@@ -513,14 +513,12 @@ describe('Inspector custom mode', () => {
     }
     expect(screen.getByText('#FF8000')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Change|Reset) / })).toBeNull();
-    expect(screen.queryByText('Test edits: not saved')).toBeNull();
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '9' } });
     expect(useSceneStore.getState().projectCharacters).toBe(before);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(useWorkspaceTabs.getState()).toMatchObject({ characterPath: 'enemies/blood-priest.character', activeTab: 'character' });
     expect((screen.getByLabelText('Speed') as HTMLInputElement).readOnly).toBe(false);
-    expect(screen.getByText('Test edits: not saved')).toBeTruthy();
     // The viewport toggles belong to scene entities.
     expect(screen.queryByRole('button', { name: /^Render / })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();

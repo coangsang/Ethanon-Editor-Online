@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Icon } from '../components/Icon';
 import './Inspector.css';
 import type { CollisionCompoundShape, CollisionPolygonVertex, CollisionShape, CustomDataRefType, CustomDataValue, CustomDataVariable, CustomDataVectorValue, EntityInstance, EntityPhysicsConfig, EntityTemplate, SpriteAtlas } from '../types';
@@ -25,6 +25,8 @@ import {
 } from '../utils/customDataRef';
 import { SpritePickerModal } from '../components/SpritePickerModal';
 import { ExportPrefabModal } from '../components/ExportPrefabModal';
+import { SaveCharacterDialog } from '../components/SaveCharacterDialog';
+import { hasUnsavedCharacterEdits } from '../utils/character';
 import { EntityRefPickerModal } from '../components/EntityRefPickerModal';
 import { ColorControl } from '../components/ColorControl';
 import { EntityPhysicsSection } from './inspector/EntityPhysicsSection';
@@ -1549,12 +1551,27 @@ function CustomDataSection({ entity, customData }: {
 /** Inspector of the character tab: edits the open file instead of a scene entity. */
 function CharacterFileInspector({ characterPath }: { characterPath: string }) {
   const entity = useMemo(() => createCharacterPreviewScene(characterPath).entities[0], [characterPath]);
+  const character = useSceneStore(s => s.projectCharacters.find(c => c.relativePath === characterPath));
+  const [saveOpen, setSaveOpen] = useState(false);
+  const closeSave = useCallback(() => setSaveOpen(false), []);
   return (
     <div className="inspector-ui h-full bg-gray-900 flex flex-col overflow-y-auto hierarchy-scrollbar">
-      <div className="inspector-header px-3 py-2 border-b border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-        Character
+      <div className="inspector-header px-3 py-2 border-b border-gray-700 text-xs font-semibold text-gray-400 uppercase tracking-wider flex justify-between items-center">
+        <span>Character</span>
+        <button
+          type="button"
+          disabled={!character?.objects?.length}
+          onClick={() => setSaveOpen(true)}
+          title="Save this character to its file or to a new one"
+          className="inspector-button rounded border border-gray-700 bg-gray-800 px-2 py-0.5 text-xs text-gray-300 enabled:cursor-pointer enabled:hover:bg-gray-700 enabled:hover:text-gray-100 disabled:opacity-40"
+        >
+          Save
+        </button>
       </div>
       <CharacterCustomInspector key={characterPath} entity={entity} editable />
+      {saveOpen && character && (
+        <SaveCharacterDialog characterPath={characterPath} unsaved={hasUnsavedCharacterEdits(character)} onClose={closeSave} />
+      )}
     </div>
   );
 }

@@ -14,7 +14,8 @@ function stripComments(text: string): string {
 }
 
 function parseValue(rawValue: string): string | number | boolean {
-  const trimmed = rawValue.trim();
+  // `\;` is a literal semicolon, which would otherwise end the value.
+  const trimmed = rawValue.trim().replace(/\\;/g, ";");
 
   // boolean check
   if (trimmed == "true") return true;
@@ -41,7 +42,7 @@ export function parseCharacter(content: string): CharacterObject[] {
     const properties: Record<string, string | number | boolean> = {};
     // A value ends at `;` or, when the `;` is missing, at the end of its line,
     // so a missing `;` does not swallow the next property.
-    const propRegex = /([a-zA-Z0-9_]+)[ \t]*=[ \t]*([^;\r\n]+?)[ \t]*(?:;|\r?$)/gm;
+    const propRegex = /([a-zA-Z0-9_]+)[ \t]*=[ \t]*((?:\\;|\\(?!;)|[^;\\\r\n])+?)[ \t]*(?:;|\r?$)/gm;
     let propMatch: RegExpExecArray | null;
 
     while ((propMatch = propRegex.exec(body)) !== null) {

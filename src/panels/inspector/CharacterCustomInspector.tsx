@@ -139,7 +139,7 @@ export function SoundRow({ label, fileName, rootHandle, onChange }: {
   );
 }
 import { ATTACK_MINIMUM_DISTANCE_COLOR, FIELD_OF_VIEW_COLOR } from '../../canvas/entityCustomRender';
-import { findCharacterEntry, getCharacterEntityInfo, getCharacterProperties, getCharacterSlots } from '../../utils/character';
+import { findCharacterEntry, getCharacterEntityInfo, getCharacterProperties, getCharacterSlots, hasUnsavedCharacterEdits } from '../../utils/character';
 import type { CharacterItemKind } from '../../utils/character';
 import { resolveImageUrl } from '../../utils/resolveImageUrl';
 
@@ -435,9 +435,9 @@ export function CharacterCustomInspector({ entity, editable = false }: { entity:
           )}
         </div>
       )}
-      {canEdit && (
-        <div className="pl-6 text-[10px] text-amber-400" title="Edits apply to every entity that uses this file. They have no undo, are not written to the file, and are lost on project refresh.">
-          Test edits: not saved
+      {canEdit && entry && hasUnsavedCharacterEdits(entry) && (
+        <div className="pl-6 text-[10px] text-amber-400" title="Edits apply to every entity that uses this file. They have no undo, and are lost on project refresh until you save.">
+          Unsaved changes
         </div>
       )}
       {!info && <div className="pl-6 text-[11px] italic text-gray-500">No .character fileName in custom data</div>}

@@ -8,6 +8,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { openTauriProjectFolder, releaseTauriProjectFolder } from './tauriProjectFolder';
 import { decodeProjectText } from './decodeProjectText';
 import { parseCharacter } from './parseCharacter';
+import { serializeCharacter } from './serializeCharacter';
 
 export interface ProjectFileHandle {
   kind: 'file';
@@ -166,7 +167,8 @@ async function scanBlockFiles(
         const name = relativePath.split('/').pop() ?? relativePath;
         try {
           const context = await readProjectText(handle);
-          return { name, relativePath, handle, objects: parseCharacter(context) };
+          const objects = parseCharacter(context);
+          return { name, relativePath, handle, objects, savedObjects: objects };
         } catch (error) {
           // One unreadable file must not hide the rest of the folder.
           console.warn(`[ProjectFolder] Failed to read ${label} file:`, relativePath, error);
@@ -757,6 +759,46 @@ export async function writePrefabAs(
   await writePrefabFile(handle, xml);
   const entities = parsePrefab(xml);
   return { name: normalized, handle, entities };
+}
+
+/** File text of a character with its edits, based on what is in its file now. */
+async function buildCharacterText(entry: ProjectCharacterEntry): Promise<string> {
+  const { objects = [], savedObjects = objects } = entry;
+  return serializeCharacter(await readProjectText(entry.handle), savedObjects, objects);
+}
+
+/** Writes the edits of a character to its file and returns the saved entry. */
+export async function saveCharacterFile(entry: ProjectCharacterEntry): Promise<ProjectCharacterEntry> {
+  const text = await buildCharacterText(entry);
+  await writeSceneFile(entry.handle, text);
+  const objects = parseCharacter(text);
+  return { ...entry, objects, savedObjects: objects };
+}
+
+/** Writes a character with its edits to a new file in the same folder; never overwrites a file. */
+export async function saveCharacterFileAs(
+  root: ProjectDirectoryHandle,
+  entry: ProjectCharacterEntry,
+  filename: string,
+): Promise<ProjectCharacterEntry> {
+  const base = filename.trim().replace(/\.character$/i, '').trim();
+  if (!base) throw new Error('Enter a file name.');
+  // eslint-disable-next-line no-control-regex
+  if (/[\\/:*?"<>|;{}\x00-\x1f]/.test(base) || base.startsWith('.')) throw new Error('The file name has characters that are not allowed.');
+  const name = `${base}.character`;
+
+  const folders = entry.relativePath.split('/').slice(0, -1);
+  let directory = await getRequiredDirectory(root, 'npcs');
+  for (const folder of folders) directory = await getRequiredDirectory(directory, folder);
+  for await (const [existing] of directory.entries()) {
+    if (existing.toLowerCase() === name.toLowerCase()) throw new Error(`"${name}" already exists in this folder.`);
+  }
+
+  const text = await buildCharacterText(entry);
+  const handle = await directory.getFileHandle(name, { create: true });
+  await writeSceneFile(handle, text);
+  const objects = parseCharacter(text);
+  return { name, relativePath: [...folders, name].join('/'), handle, objects, savedObjects: objects };
 }
 
 export async function findEntityFileHandle(

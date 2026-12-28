@@ -215,6 +215,7 @@ export interface ProjectCharacterEntry {
   relativePath: string; //enemies/alien.character
   handle: ProjectFileHandle;
   objects?: CharacterObject[]; //.character blocks data
+  savedObjects?: CharacterObject[]; //blocks as they are in the file; `objects` differs from it after an edit
 }
 
 /** A `.enml` file under the project's `items` folder; same block format as `.character`. */

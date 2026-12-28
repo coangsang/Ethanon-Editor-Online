@@ -182,6 +182,12 @@ function editCharacterObjects(
   );
 }
 
+/** Whether the character has edits that are not in its file. */
+export function hasUnsavedCharacterEdits(entry: ProjectCharacterEntry): boolean {
+  const { objects, savedObjects } = entry;
+  return savedObjects !== undefined && objects !== savedObjects && JSON.stringify(objects) !== JSON.stringify(savedObjects);
+}
+
 /** Merges `patch` into the `character` block; an undefined value removes the property. */
 export function patchCharacterProperties(
   characters: ProjectCharacterEntry[],

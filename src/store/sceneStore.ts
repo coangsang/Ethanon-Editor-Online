@@ -33,6 +33,8 @@ import {
   writePrefabAs,
   writeSceneAs,
   writeSceneFile,
+  saveCharacterFile,
+  saveCharacterFileAs,
   getOrCreateThumbnailsHandle,
   writePrefabThumbnail,
   type ProjectDirectoryHandle,
@@ -49,7 +51,7 @@ import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
 import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
 import { clonePastedEntitiesAt, getPastedRoots } from '../utils/pastePlacement';
 import type { CharacterRenderField, EntityCustomRenderSettingsMap } from '../utils/entityCustomRenderSettings';
-import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo, patchCharacterProperties, setCharacterEquippedItem } from '../utils/character';
+import { CHARACTER_RENDER_ENTITY_NAME_SET, getCharacterEntityInfo, hasUnsavedCharacterEdits, patchCharacterProperties, setCharacterEquippedItem } from '../utils/character';
 
 function customRenderTargetUIDs(entities: EntityInstance[], uid: string, allCharacters: boolean): string[] {
   return allCharacters
@@ -177,6 +179,11 @@ interface SceneStore {
   updateCharacterProperties: (fileName: string, patch: Record<string, string | number | boolean | undefined>) => void;
   /** Like `updateCharacterProperties`, for an `equippedItem` slot; null empties it. */
   equipCharacterItem: (fileName: string, slot: string, itemName: string | null) => void;
+  /** Writes the character's edits to its file. Rejects when that fails. */
+  saveCharacter: (relativePath: string) => Promise<void>;
+  /** Writes the edited character to a new file next to it and drops the edits of the original. Returns the new path. */
+  saveCharacterAs: (relativePath: string, filename: string) => Promise<string>;
+  hasUnsavedCharacters: () => boolean;
   /** Parsed `.enml` files under the project's `items` folder. */
   projectItems: ProjectItemEntry[];
   prefabThumbnailUrls: Record<string, string>;
@@ -309,6 +316,23 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   let sceneVersion = 0;
   let savedSceneSnapshot = JSON.stringify(DEFAULT_SCENE);
 
+  /** Runs a character file write as the project's only file operation. */
+  const writeCharacter = async <T>(relativePath: string, write: (entry: ProjectCharacterEntry) => Promise<T>): Promise<T> => {
+    const { projectStatus, projectCharacters } = get();
+    if (projectStatus === 'loading' || projectStatus === 'saving') throw new Error('The project is busy. Try again in a moment.');
+    const entry = projectCharacters.find(c => c.relativePath === relativePath);
+    if (!entry) throw new Error('The character is no longer in the project.');
+    set({ projectStatus: 'saving' });
+    try {
+      return await write(entry);
+    } finally {
+      set({ projectStatus });
+    }
+  };
+
+  const confirmDiscardCharacters = (action: string) =>
+    !get().hasUnsavedCharacters() || window.confirm(`Some characters have unsaved changes. Discard them and ${action}?`);
+
   const clearInspectorEdits = () => {
     if (inspectorTimer) clearTimeout(inspectorTimer);
     inspectorTimer = null;
@@ -354,6 +378,23 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   equipCharacterItem: (fileName, slot, itemName) => set(state => ({
     projectCharacters: setCharacterEquippedItem(state.projectCharacters, fileName, slot, itemName),
   })),
+  saveCharacter: relativePath => writeCharacter(relativePath, async entry => {
+    const saved = await saveCharacterFile(entry);
+    set(state => ({ projectCharacters: state.projectCharacters.map(c => c.relativePath === relativePath ? saved : c) }));
+  }),
+  saveCharacterAs: (relativePath, filename) => writeCharacter(relativePath, async entry => {
+    const { rootHandle } = get();
+    if (!rootHandle) throw new Error('No project folder open.');
+    const created = await saveCharacterFileAs(rootHandle, entry, filename);
+    set(state => ({
+      projectCharacters: [
+        ...state.projectCharacters.map(c => c.relativePath === relativePath ? { ...c, objects: c.savedObjects ?? c.objects } : c),
+        created,
+      ].sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
+    }));
+    return created.relativePath;
+  }),
+  hasUnsavedCharacters: () => get().projectCharacters.some(hasUnsavedCharacterEdits),
   projectItems: [],
   prefabThumbnailUrls: {},
   projectSprites: [],
@@ -515,6 +556,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     get().flushInspectorEdits();
     if (JSON.stringify(get().scene) !== savedSceneSnapshot &&
         !window.confirm('Current scene has unsaved changes. Discard them and open another project?')) return;
+    if (!confirmDiscardCharacters('open another project')) return;
     const sceneBeforeLoading = JSON.stringify(get().scene);
     const previousStatus = get().projectStatus;
     set({ projectStatus: 'loading', projectError: null });
@@ -602,6 +644,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     if (get().projectStatus === 'loading' || get().projectStatus === 'saving') return;
     const { rootHandle, scenesHandle, entitiesHandle } = get();
     if (!rootHandle || !scenesHandle || !entitiesHandle) return;
+    if (!confirmDiscardCharacters('refresh the project')) return;
 
     set({ projectStatus: 'loading', projectError: null });
 

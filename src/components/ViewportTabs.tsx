@@ -1,4 +1,6 @@
 import { X } from 'lucide-react';
+import { useSceneStore } from '../store/sceneStore';
+import { hasUnsavedCharacterEdits } from '../utils/character';
 import { useWorkspaceTabs } from '../store/workspaceTabs';
 
 /** Tab bar above the viewport. Shown only while a character is open. */
@@ -6,6 +8,8 @@ export function ViewportTabs({ characterPath }: { characterPath: string }) {
   const activeTab = useWorkspaceTabs(s => s.activeTab);
   const showTab = useWorkspaceTabs(s => s.showTab);
   const closeCharacter = useWorkspaceTabs(s => s.closeCharacter);
+
+  const unsaved = useSceneStore(s => s.projectCharacters.some(c => c.relativePath === characterPath && hasUnsavedCharacterEdits(c)));
 
   const fileName = characterPath.split('/').pop()!;
   const characterName = fileName.replace(/\.character$/i, '') || fileName;
@@ -25,10 +29,10 @@ export function ViewportTabs({ characterPath }: { characterPath: string }) {
           type="button"
           aria-pressed={activeTab === 'character'}
           onClick={() => showTab('character')}
-          title={`npcs/${characterPath}`}
+          title={`npcs/${characterPath}${unsaved ? ' (unsaved changes)' : ''}`}
           className="workspace-tab-label h-full min-w-0 max-w-60 truncate pl-4 pr-1"
         >
-          {characterName}
+          {unsaved && <span aria-hidden="true">• </span>}{characterName}
         </button>
         <button
           type="button"

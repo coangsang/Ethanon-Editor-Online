@@ -81,6 +81,8 @@ export function TauriCloseGuard() {
           queueMicrotask(() => dialogRef.current?.focus());
           return;
         }
+        if (state.hasUnsavedCharacters() &&
+            !window.confirm('Some characters have unsaved changes. Discard them and close the editor?')) return;
         if (!state.hasUnsavedChanges()) {
           void destroyWindow();
           return;
