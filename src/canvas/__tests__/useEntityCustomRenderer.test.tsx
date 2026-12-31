@@ -414,6 +414,8 @@ describe('useEntityCustomRenderer', () => {
     const layer = createdContainers[1];
     expect(layer).toBeDefined();
 
+    // Pixi clears the stage of an app that is destroyed before this cleanup runs.
+    (refs.appRef.current as unknown as { stage: null }).stage = null;
     unmount();
     expect(layer.destroy).toHaveBeenCalledWith({ children: true });
   });

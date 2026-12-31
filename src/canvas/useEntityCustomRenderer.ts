@@ -145,7 +145,7 @@ export function useEntityCustomRenderer({
 
     return () => {
       unsubscribe();
-      app.stage.removeChild(layer);
+      // Also takes the layer off the stage, which is already gone when the app was destroyed first.
       layer.destroy({ children: true });
       labels.clear();
       hearts.clear();
