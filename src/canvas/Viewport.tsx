@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSceneStore } from '../store/sceneStore';
 import { useEntityMeshRenderer } from './useEntityMeshRenderer';
 import { useEntityCustomRenderer } from './useEntityCustomRenderer';
@@ -29,7 +29,7 @@ export function Viewport() {
   const tool = useSceneStore(s => s.tool);
   const placingTemplate = useSceneStore(s => s.placingTemplate);
   const templates = useSceneStore(s => s.templates);
-  const projectCharacters = useSceneStore(s => s.projectCharacters);
+  const latestCharacters = useSceneStore(s => s.projectCharacters);
   const projectItems = useSceneStore(s => s.projectItems);
   const customRenderSettings = useSceneStore(s => s.customRenderSettings);
   const templateAtlases = useSceneStore(s => s.templateAtlases);
@@ -42,6 +42,10 @@ export function Viewport() {
   const parallaxPreviewActive = useSceneStore(s => s.parallaxPreviewActive);
 
   const isShown = useShownCharacterPath() === null;
+  // Behind the character tab the scene keeps the characters it was last drawn with: redrawing it
+  // for every edit made in that tab is slow. It catches up when it is shown again.
+  const [projectCharacters, setProjectCharacters] = useState(latestCharacters);
+  if (isShown && projectCharacters !== latestCharacters) setProjectCharacters(latestCharacters);
 
   const setCamera = useSceneStore(s => s.setCamera);
   const addEntity = useSceneStore(s => s.addEntity);

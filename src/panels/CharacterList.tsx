@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useSceneStore } from "../store/sceneStore";
 import { ViewModeToggle } from "../components/ViewModeToggle";
 import { usePersistedViewMode } from "../components/usePersistedViewMode";
 import { getCharacterBodySprite } from "../utils/character";
 import { resolveImageUrl } from "../utils/resolveImageUrl";
 import { useWorkspaceTabs } from "../store/workspaceTabs";
+import type { ProjectCharacterEntry } from "../types";
 
 interface CharacterThumbnailProps {
   imageUrl: string | null;
@@ -44,6 +45,90 @@ function CharacterThumbnail({
   );
 }
 
+const cleanCharacterName = (character: ProjectCharacterEntry) =>
+  character.name.replace(/\.character$/i, "") || character.name;
+
+interface CharacterCardProps {
+  character: ProjectCharacterEntry;
+  templateImageUrls: Record<string, string>;
+  viewMode: "grid" | "list";
+  active: boolean;
+  onOpen: (relativePath: string) => void;
+}
+
+/** Memoized: editing a character replaces only its own entry, so the other cards are not drawn again. */
+const CharacterCard = memo(function CharacterCard({
+  character,
+  templateImageUrls,
+  viewMode,
+  active,
+  onOpen,
+}: CharacterCardProps) {
+  const cleanName = cleanCharacterName(character);
+  const lastSlash = character.relativePath.lastIndexOf("/");
+  const dirPrefix =
+    lastSlash !== -1 ? character.relativePath.slice(0, lastSlash + 1) : "/";
+  const imageUrl = resolveImageUrl(
+    templateImageUrls,
+    getCharacterBodySprite(character.objects),
+  );
+
+  if (viewMode === "grid") {
+    return (
+      <button
+        type="button"
+        title={`npcs/${character.relativePath}`}
+        className={`project-resource-card flex min-w-0 items-center gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-2 text-left text-[#eceeef] select-none transition-colors ${
+          active ? "project-resource-card-active" : ""
+        }`}
+        onClick={() => onOpen(character.relativePath)}
+      >
+        <CharacterThumbnail imageUrl={imageUrl} label={cleanName} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-medium text-[#eceeef]">
+            {cleanName}
+          </span>
+          <span className="block truncate text-[10px] text-[#bec1c5] font-mono">
+            {dirPrefix}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      title={`npcs/${character.relativePath}`}
+      className={`project-resource-card flex min-w-0 items-center justify-between gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-1.5 text-left text-[#eceeef] select-none transition-colors ${
+        active ? "project-resource-card-active" : ""
+      }`}
+      onClick={() => onOpen(character.relativePath)}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <CharacterThumbnail
+          imageUrl={imageUrl}
+          label={cleanName}
+          compact
+        />
+        <div className="min-w-0 flex items-center gap-1.5">
+          <span className="text-xs text-[#eceeef] truncate font-medium">
+            {cleanName}
+          </span>
+          <span className="text-[10px] text-[#bec1c5] font-mono px-1 py-0.2 bg-[#292a2d] rounded border border-[#46484d]">
+            .character
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <span className="text-[10px] text-[#bec1c5] font-mono px-1.5 py-0.5 rounded border border-[#46484d] bg-[#292a2d]">
+          {dirPrefix}
+        </span>
+      </div>
+    </button>
+  );
+});
+
 export function CharacterList() {
   const openCharacter = useWorkspaceTabs(s => s.openCharacter);
   const openPath = useWorkspaceTabs(s => s.characterPath);
@@ -55,26 +140,9 @@ export function CharacterList() {
   );
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Display data shared by the grid and list views, computed once per character.
   const rows = useMemo(
-    () =>
-      projectCharacters.map((character) => {
-        const lastSlash = character.relativePath.lastIndexOf("/");
-        return {
-          character,
-          cleanName:
-            character.name.replace(/\.character$/i, "") || character.name,
-          dirPrefix:
-            lastSlash !== -1
-              ? character.relativePath.slice(0, lastSlash + 1)
-              : "/",
-          imageUrl: resolveImageUrl(
-            templateImageUrls,
-            getCharacterBodySprite(character.objects),
-          ),
-        };
-      }),
-    [projectCharacters, templateImageUrls],
+    () => projectCharacters.map((character) => ({ character, cleanName: cleanCharacterName(character) })),
+    [projectCharacters],
   );
 
   const filteredCharacters = useMemo(() => {
@@ -142,64 +210,31 @@ export function CharacterList() {
           </div>
         ) : viewMode === "grid" ? (
           <div className="grid gap-2 grid-auto-scenes">
-            {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
+            {filteredCharacters.map(({ character }) => {
               return (
-                <button
+                <CharacterCard
                   key={character.relativePath}
-                  type="button"
-                  title={`npcs/${character.relativePath}`}
-                  className={`project-resource-card flex min-w-0 items-center gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-2 text-left text-[#eceeef] select-none transition-colors ${
-                    character.relativePath === openPath ? "project-resource-card-active" : ""
-                  }`}
-                  onClick={()=>openCharacter(character.relativePath)}
-                >
-                  <CharacterThumbnail imageUrl={imageUrl} label={cleanName} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-[#eceeef]">
-                      {cleanName}
-                    </span>
-                    <span className="block truncate text-[10px] text-[#bec1c5] font-mono">
-                      {dirPrefix}
-                    </span>
-                  </span>
-                </button>
+                  character={character}
+                  templateImageUrls={templateImageUrls}
+                  viewMode="grid"
+                  active={character.relativePath === openPath}
+                  onOpen={openCharacter}
+                />
               );
             })}
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            {filteredCharacters.map(({ character, cleanName, dirPrefix, imageUrl }) => {
+            {filteredCharacters.map(({ character }) => {
               return (
-                <button
+                <CharacterCard
                   key={character.relativePath}
-                  type="button"
-                  title={`npcs/${character.relativePath}`}
-                  className={`project-resource-card flex min-w-0 items-center justify-between gap-2 rounded border border-[#46484d] bg-[#2b2c2f] px-2.5 py-1.5 text-left text-[#eceeef] select-none transition-colors ${
-                    character.relativePath === openPath ? "project-resource-card-active" : ""
-                  }`}
-                  onClick={()=>openCharacter(character.relativePath)}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <CharacterThumbnail
-                      imageUrl={imageUrl}
-                      label={cleanName}
-                      compact
-                    />
-                    <div className="min-w-0 flex items-center gap-1.5">
-                      <span className="text-xs text-[#eceeef] truncate font-medium">
-                        {cleanName}
-                      </span>
-                      <span className="text-[10px] text-[#bec1c5] font-mono px-1 py-0.2 bg-[#292a2d] rounded border border-[#46484d]">
-                        .character
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] text-[#bec1c5] font-mono px-1.5 py-0.5 rounded border border-[#46484d] bg-[#292a2d]">
-                      {dirPrefix}
-                    </span>
-                  </div>
-                </button>
+                  character={character}
+                  templateImageUrls={templateImageUrls}
+                  viewMode="list"
+                  active={character.relativePath === openPath}
+                  onOpen={openCharacter}
+                />
               );
             })}
           </div>
