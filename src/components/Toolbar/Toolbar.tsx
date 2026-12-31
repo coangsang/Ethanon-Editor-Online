@@ -1,4 +1,5 @@
 import { useSceneStore } from '../../store/sceneStore';
+import { stepShownHistory } from '../../store/workspaceTabs';
 import { ToolbarButton } from './ToolbarButton';
 import { ToolbarDivider } from './ToolbarDivider';
 import { ToolbarSettingsPopover } from './ToolbarSettingsPopover';
@@ -23,8 +24,6 @@ export function Toolbar() {
   const projectError = useSceneStore(s => s.projectError);
   const tool = useSceneStore(s => s.tool);
   const setTool = useSceneStore(s => s.setTool);
-  const undo = useSceneStore(s => s.undo);
-  const redo = useSceneStore(s => s.redo);
   const snapToGrid = useSceneStore(s => s.snapToGrid);
   const toggleSnap = useSceneStore(s => s.toggleSnap);
   const gridSize = useSceneStore(s => s.gridSize);
@@ -127,10 +126,10 @@ export function Toolbar() {
       <ToolbarDivider />
 
       {/* History */}
-      <ToolbarButton title="Undo (Ctrl+Z)" onClick={undo}>
+      <ToolbarButton title="Undo (Ctrl+Z)" onClick={() => stepShownHistory('undo')}>
         ↩
       </ToolbarButton>
-      <ToolbarButton title="Redo (Ctrl+Y)" onClick={redo}>
+      <ToolbarButton title="Redo (Ctrl+Y)" onClick={() => stepShownHistory('redo')}>
         ↪
       </ToolbarButton>
 

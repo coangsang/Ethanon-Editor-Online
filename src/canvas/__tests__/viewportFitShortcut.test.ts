@@ -131,13 +131,40 @@ describe('Viewport Fit Scene keyboard shortcut', () => {
       return ['z', 'y', 'd'].map(key => press(key, true));
     };
     useWorkspaceTabs.getState().openCharacter('a.character');
-    // Ctrl+D must still not reach the browser's bookmark dialog.
-    expect(pressAll()).toEqual([false, false, true]);
+    // They must still not reach the browser, such as its bookmark dialog.
+    expect(pressAll()).toEqual([true, true, true]);
     for (const action of [...Object.values(actions), fitSpy]) expect(action).not.toHaveBeenCalled();
 
     useWorkspaceTabs.getState().showTab('scene');
     pressAll();
     for (const action of [...Object.values(actions), fitSpy]) expect(action).toHaveBeenCalledTimes(1);
+    useWorkspaceTabs.getState().closeCharacter();
+    useSceneStore.setState(original);
+  });
+
+  it('undoes and redoes the character in its tab, but not behind a dialog', () => {
+    setupHook();
+    const original = useSceneStore.getState();
+    const undoCharacter = vi.fn();
+    const redoCharacter = vi.fn();
+    useSceneStore.setState({ undoCharacter, redoCharacter, projectCharacters: [{ name: 'a.character', relativePath: 'a.character' } as ProjectCharacterEntry] });
+    useWorkspaceTabs.getState().openCharacter('a.character');
+    const pressAll = () => {
+      for (const [key, shiftKey] of [['z', false], ['Z', true], ['y', false]] as const) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, ctrlKey: true, cancelable: true }));
+      }
+    };
+    pressAll();
+    expect(undoCharacter.mock.calls).toEqual([['a.character']]);
+    expect(redoCharacter).toHaveBeenCalledTimes(2);
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    pressAll();
+    dialog.remove();
+    expect(undoCharacter).toHaveBeenCalledTimes(1);
+    expect(redoCharacter).toHaveBeenCalledTimes(2);
     useWorkspaceTabs.getState().closeCharacter();
     useSceneStore.setState(original);
   });

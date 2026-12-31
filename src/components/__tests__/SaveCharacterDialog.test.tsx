@@ -44,7 +44,7 @@ describe('saving a character', () => {
     failWrite = false;
     const objects = parseCharacter(SOURCE);
     const entry: ProjectCharacterEntry = { name: 'spider.character', relativePath: PATH, handle: fileHandle('spider.character'), objects, savedObjects: objects };
-    useSceneStore.setState({ projectCharacters: [entry], rootHandle: directory, projectStatus: 'ready' });
+    useSceneStore.setState({ projectCharacters: [entry], characterHistories: {}, rootHandle: directory, projectStatus: 'ready' });
     useWorkspaceTabs.getState().openCharacter(PATH);
     render(<Inspector />);
   });
@@ -76,6 +76,13 @@ describe('saving a character', () => {
 
     await click('Save');
     expect(dialogSave().disabled).toBe(true);
+
+    // The steps from before the save remain, and an edit right after it is a step of its own.
+    act(() => store().updateCharacterProperties(`npcs/${PATH}`, { speed: 8 }));
+    act(() => store().undoCharacter(PATH));
+    expect([speed(), store().hasUnsavedCharacters()]).toEqual([7, false]);
+    act(() => store().undoCharacter(PATH));
+    expect([speed(), store().hasUnsavedCharacters()]).toEqual([5, true]);
   });
 
   it('keeps a value changed outside the editor when it was not edited here', async () => {
@@ -106,6 +113,9 @@ describe('saving a character', () => {
     expect(files['spider-fast.character']).toContain('speed = 7;');
     expect(useWorkspaceTabs.getState().characterPath).toBe('enemies/spider-fast.character');
     expect([speed(), speed('enemies/spider-fast.character')]).toEqual([5, 7]);
+    act(() => store().undoCharacter(PATH));
+    expect(speed()).toBe(5);
+    expect(store().characterHistories).toEqual({});
     expect(store().hasUnsavedCharacters()).toBe(false);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

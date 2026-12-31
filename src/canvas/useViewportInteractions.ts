@@ -2,7 +2,7 @@
 import { useCallback, useEffect } from "react";
 import * as PIXI from "pixi.js";
 import { isPlacing, useSceneStore } from "../store/sceneStore";
-import { getShownCharacterPath } from "../store/workspaceTabs";
+import { getShownCharacterPath, stepShownHistory } from "../store/workspaceTabs";
 import {
   getAllDescendantUIDs,
   type WorldTransformPatch,
@@ -999,10 +999,16 @@ export function useViewportInteractions({
       )
         return;
 
-      // These shortcuts act on the scene, which is hidden behind the character tab.
+      // Except for undo and redo, these shortcuts act on the scene, which is hidden behind the character tab.
       if (getShownCharacterPath() !== null) {
-        // Still keep the browser from bookmarking the page or selecting all of its text.
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[ad]$/i.test(e.key)) e.preventDefault();
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const key = e.key.toLowerCase();
+        // Ctrl+A and Ctrl+D do nothing, but must not select the page's text or bookmark the page.
+        if (["a", "d", "y", "z"].includes(key)) e.preventDefault();
+        // An open dialog, such as the one that saves the character, covers the tab.
+        if (document.querySelector('[aria-modal="true"]')) return;
+        if (key === "y" || (key === "z" && e.shiftKey)) stepShownHistory("redo");
+        else if (key === "z") stepShownHistory("undo");
         return;
       }
 

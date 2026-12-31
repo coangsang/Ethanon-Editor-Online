@@ -43,3 +43,12 @@ export function useShownCharacterPath(): string | null {
     const shown = useSceneStore(s => isShown(tabs, s.projectCharacters));
     return shown ? tabs.characterPath : null;
 }
+
+/** Undoes or redoes in the tab that is in front: the open character or the scene. */
+export function stepShownHistory(direction: 'undo' | 'redo') {
+    const store = useSceneStore.getState();
+    const characterPath = getShownCharacterPath();
+    if (characterPath === null) store[direction]();
+    else if (direction === 'undo') store.undoCharacter(characterPath);
+    else store.redoCharacter(characterPath);
+}

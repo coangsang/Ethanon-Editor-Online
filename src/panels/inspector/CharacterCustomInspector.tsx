@@ -435,9 +435,10 @@ export function CharacterCustomInspector({ entity, editable = false }: { entity:
           )}
         </div>
       )}
-      {canEdit && entry && hasUnsavedCharacterEdits(entry) && (
-        <div className="pl-6 text-[10px] text-amber-400" title="Edits apply to every entity that uses this file. They have no undo, and are lost on project refresh until you save.">
-          Unsaved changes
+      {/* Always takes up its line: appearing on the first edit would move a control that is being dragged. */}
+      {canEdit && entry && (
+        <div className={`pl-6 text-[10px] ${hasUnsavedCharacterEdits(entry) ? 'text-amber-400' : 'text-gray-500'}`} title="Edits apply to every entity that uses this file. They are lost on project refresh until you save.">
+          {hasUnsavedCharacterEdits(entry) ? 'Unsaved changes' : 'No unsaved changes'}
         </div>
       )}
       {!info && <div className="pl-6 text-[11px] italic text-gray-500">No .character fileName in custom data</div>}
