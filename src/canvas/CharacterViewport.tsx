@@ -1,5 +1,5 @@
 /* eslint react-hooks/immutability: off */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import * as PIXI from 'pixi.js';
 import { isTauri } from "@tauri-apps/api/core";
 import { getCharacterBodySprite } from "../utils/character";
@@ -8,13 +8,13 @@ import { useSceneStore } from "../store/sceneStore";
 import { useCharacterRenderer } from "./useCharacterRenderer";
 import { useViewportRefs } from "./useViewportRefs";
 import { ViewportEyedropperOverlay } from "./ViewportEyedropperOverlay";
+import { drawViewportGrid } from "./viewportGrid";
 import { MAX_ZOOM } from "./viewportMath";
 import type { Bounds } from "./viewportTypes";
 
-const STAGE_SIZE: number = 2048;
 const MIN_ZOOM = 0.05;
-//zoom limit of the first view, so small characters are not blown up too much
-const MAX_FIRST_ZOOM = 3;
+//zoom limit when fitting the character, so small ones are not blown up too much
+const MAX_FIT_ZOOM = 3;
 
 
 async function loadPixiExtras() {
@@ -30,10 +30,17 @@ function centerCamera(app: PIXI.Application, x: number, y: number, zoom: number)
   return { x: width / 2 - x * zoom, y: height / 2 - y * zoom, zoom };
 }
 
-/** Camera that shows the whole frame. */
-function fitFrame(app: PIXI.Application): Camera {
+/** Camera with the character filling half of the view, or the origin in the middle while none is drawn. */
+function fitCharacter(app: PIXI.Application, bounds: Bounds | undefined): Camera {
+  if (!bounds) return centerCamera(app, 0, 0, 1);
   const { width, height } = app.screen;
-  return centerCamera(app, 0, 0, (Math.min(width, height) / STAGE_SIZE) * 0.9);
+  const zoom = Math.min(width / bounds.width, height / bounds.height) * 0.5;
+  return centerCamera(
+    app,
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+    Math.max(MIN_ZOOM, Math.min(MAX_FIT_ZOOM, zoom)),
+  );
 }
 
 /** Viewport of the open character, with its own canvas and camera. */
@@ -43,6 +50,9 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
   //null until pixi has started
   const [world, setWorld] = useState<PIXI.Container | null>(null);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
+  const [viewSize, setViewSize] = useState({ width: 0, height: 0 });
+  const showGrid = useSceneStore(s => s.showGrid);
+  const gridSize = useSceneStore(s => s.gridSize);
 
   const character = useSceneStore(s => s.projectCharacters.find(c=>{
    return c.relativePath===characterPath;
@@ -70,14 +80,9 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
       
       const world = new PIXI.Container();
       app.stage.addChild(world);
-      const half = STAGE_SIZE/2;
-      
-      const frame = new PIXI.Graphics();
-      frame.rect(-half, -half, STAGE_SIZE, STAGE_SIZE);
-      frame.fill(0x202038);
-      frame.stroke({ width: 8, color: 0x8890c0 });
-      world.addChild(frame);
-      
+      const grid = new PIXI.Graphics();
+      world.addChild(grid);
+
       const canvas = app.canvas;
       canvas.addEventListener('pointerdown', (e)=>{
         canvas.setPointerCapture(e.pointerId);
@@ -107,11 +112,16 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
         });
       }, {passive: false});
 
-      canvas.addEventListener('dblclick', ()=> setCamera(fitFrame(app)));
+      canvas.addEventListener('dblclick', ()=> {
+        //the map only holds the character
+        const [bounds] = refs.boundsMapRef.current.values();
+        setCamera(fitCharacter(app, bounds));
+      });
 
       if (!closed) {
         refs.appRef.current = app;
-        setCamera(fitFrame(app));
+        refs.gridRef.current = grid;
+        setCamera(fitCharacter(app, undefined));
         setWorld(world);
       }
     });
@@ -122,7 +132,11 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
 
     //resize canvas when the panel changes size
     const observer = new ResizeObserver(()=>{
-      whenReady(()=> app.resize());
+      whenReady(()=> {
+        if (closed) return;
+        app.resize();
+        setViewSize({ width: app.screen.width, height: app.screen.height });
+      });
     });
     observer.observe(container);
 
@@ -130,6 +144,7 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
     return ()=>{  
       closed = true;
       refs.appRef.current = null;
+      refs.gridRef.current = null;
       setWorld(null);
       observer.disconnect();
       whenReady(()=> app.destroy({removeView: true}, {children: true}));
@@ -142,19 +157,18 @@ export function CharacterViewport({ characterPath }: { characterPath: string }) 
     world?.scale.set(camera.zoom);
   }, [world, camera]);
 
-  //start with the character filling half of the view
-  const zoomToCharacter = useCallback((bounds: Bounds)=>{
+  //same background as the scene viewport, with the same grid settings
+  useEffect(()=>{
+    const grid = refs.gridRef.current;
+    if (!world || !grid) return;
+    if (showGrid) drawViewportGrid(grid, viewSize, camera, gridSize);
+    else grid.clear();
+  }, [refs, world, camera, viewSize, showGrid, gridSize]);
+
+  const zoomToCharacter = (bounds: Bounds)=>{
     const app = refs.appRef.current;
-    if (!app) return;
-    const { width, height } = app.screen;
-    const zoom = Math.min(width / bounds.width, height / bounds.height) * 0.5;
-    setCamera(centerCamera(
-      app,
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2,
-      Math.max(MIN_ZOOM, Math.min(MAX_FIRST_ZOOM, zoom)),
-    ));
-  }, [refs]);
+    if (app) setCamera(fitCharacter(app, bounds));
+  };
 
   useCharacterRenderer({ refs, world, camera, characterPath, onFirstDraw: zoomToCharacter });
 
