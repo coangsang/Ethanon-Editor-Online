@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectDirectoryHandle, ProjectFileHandle } from '../../io/projectFolder';
 import { parseCharacter } from '../../io/parseCharacter';
 import { Inspector } from '../../panels/Inspector';
+import { ViewportTabs } from '../ViewportTabs';
 import { useSceneStore } from '../../store/sceneStore';
 import { useWorkspaceTabs } from '../../store/workspaceTabs';
 import type { ProjectCharacterEntry } from '../../types';
@@ -129,6 +130,79 @@ describe('saving a character', () => {
     expect(speed()).toBe(7);
     expect(store().projectStatus).toBe('ready');
     expect(store().hasUnsavedCharacters()).toBe(true);
+  });
+
+  describe('when its tab closes', () => {
+    const tabs = () => useWorkspaceTabs.getState();
+    const dialog = () => screen.queryByRole('dialog')?.getAttribute('aria-label') ?? null;
+    beforeEach(() => {
+      cleanup();
+      render(<ViewportTabs characterPath={PATH} />);
+    });
+
+    it('closes at once without edits, and asks with them', async () => {
+      editSpeed();
+      await click('Close spider');
+      expect(dialog()).toBe('Close character');
+      await click('Cancel');
+      expect([dialog(), tabs().characterPath, speed()]).toEqual([null, PATH, 7]);
+
+      await click('Close spider');
+      await click('Save');
+      expect(dialog()).toBe('Save character');
+      act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
+      expect([dialog(), tabs().characterPath, speed()]).toEqual([null, PATH, 7]);
+
+      act(() => store().undoCharacter(PATH));
+      await click('Close spider');
+      expect([dialog(), tabs().characterPath]).toEqual([null, null]);
+    });
+
+    it('saves and closes, but stays open when the write fails', async () => {
+      editSpeed();
+      failWrite = true;
+      await click('Close spider');
+      await click('Save');
+      await click('Save');
+      expect(screen.getByRole('alert').textContent).toBe('Disk is full');
+      expect(tabs().characterPath).toBe(PATH);
+
+      failWrite = false;
+      await click('Save');
+      expect(files['spider.character']).toContain('speed = 7;');
+      expect([dialog(), tabs().characterPath, tabs().activeTab]).toEqual([null, null, 'scene']);
+    });
+
+    it('discards the edits and their undo steps on request', async () => {
+      editSpeed();
+      await click('Close spider');
+      await click("Don't Save");
+      expect(files['spider.character']).toBe(SOURCE);
+      expect([tabs().characterPath, speed(), store().hasUnsavedCharacters()]).toEqual([null, 5, false]);
+      expect(store().characterHistories).toEqual({});
+    });
+
+    it('saves as a new file and closes without opening it', async () => {
+      editSpeed();
+      await click('Close spider');
+      await click('Save');
+      await click('Save As New');
+      fireEvent.change(screen.getByLabelText(/New file name/), { target: { value: 'spider-fast' } });
+      await click('Create');
+      expect(files['spider.character']).toBe(SOURCE);
+      expect(files['spider-fast.character']).toContain('speed = 7;');
+      expect([dialog(), tabs().characterPath, speed(), store().hasUnsavedCharacters()]).toEqual([null, null, 5, false]);
+    });
+
+    it('asks before another character replaces it, then opens that one', async () => {
+      editSpeed();
+      act(() => tabs().openCharacter(PATH));
+      expect(dialog()).toBeNull();
+      act(() => tabs().openCharacter('hero.character'));
+      expect([dialog(), tabs().characterPath]).toEqual(['Close character', PATH]);
+      await click("Don't Save");
+      expect([dialog(), tabs().characterPath, tabs().activeTab]).toEqual([null, 'hero.character', 'character']);
+    });
   });
 
   it('asks before a refresh discards edits', async () => {

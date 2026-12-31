@@ -46,7 +46,7 @@ import { releaseTauriProjectFolder } from '../io/tauriProjectFolder';
 import { generatePrefabThumbnail } from '../utils/generatePrefabThumbnail';
 import { decodeProjectText } from '../io/decodeProjectText';
 import { pushHistorySnapshot, type HistoryEntry } from './sceneHistory';
-import { editCharacter, stepCharacter, type CharacterHistories } from './characterHistory';
+import { discardCharacter, editCharacter, stepCharacter, type CharacterHistories } from './characterHistory';
 import { resetPerformanceProfiler, setPerformanceProfilerEnabled } from '../utils/performanceProfiler';
 import { DEFAULT_VIEWPORT_ZOOM } from '../canvas/viewportMath';
 import { MARQUEE_SELECT_MODES, PASTE_MODES, type MarqueeSelectMode, type PasteMode } from '../canvas/viewportTypes';
@@ -180,6 +180,8 @@ interface SceneStore {
   characterHistories: CharacterHistories;
   undoCharacter: (relativePath: string) => void;
   redoCharacter: (relativePath: string) => void;
+  /** Puts the character back to its saved values, without undo steps. */
+  discardCharacterEdits: (relativePath: string) => void;
   /** Edits a `.character` file in memory only: no undo history, and lost when the project is read again. */
   updateCharacterProperties: (fileName: string, patch: Record<string, string | number | boolean | undefined>) => void;
   /** Like `updateCharacterProperties`, for an `equippedItem` slot; null empties it. */
@@ -380,6 +382,7 @@ export const useSceneStore = create<SceneStore>((set, get) => {
   characterHistories: {},
   undoCharacter: relativePath => set(state => stepCharacter(state, relativePath, 'undo')),
   redoCharacter: relativePath => set(state => stepCharacter(state, relativePath, 'redo')),
+  discardCharacterEdits: relativePath => set(state => discardCharacter(state, relativePath)),
   updateCharacterProperties: (fileName, patch) => set(state => editCharacter(
     state, fileName, Object.keys(patch).join(),
     characters => patchCharacterProperties(characters, fileName, patch),
@@ -403,14 +406,14 @@ export const useSceneStore = create<SceneStore>((set, get) => {
     const { rootHandle } = get();
     if (!rootHandle) throw new Error('No project folder open.');
     const created = await saveCharacterFileAs(rootHandle, entry, filename);
-    set(state => ({
-      projectCharacters: [
-        ...state.projectCharacters.map(c => c.relativePath === relativePath ? { ...c, objects: c.savedObjects ?? c.objects } : c),
-        created,
-      ].sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
-      // The original is back at its saved values; its edits live in the new file.
-      characterHistories: Object.fromEntries(Object.entries(state.characterHistories).filter(([path]) => path !== relativePath)),
-    }));
+    set(state => {
+      // The original goes back to its saved values; its edits live in the new file.
+      const { projectCharacters, characterHistories } = discardCharacter(state, relativePath);
+      return {
+        projectCharacters: [...projectCharacters, created].sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
+        characterHistories,
+      };
+    });
     return created.relativePath;
   }),
   hasUnsavedCharacters: () => get().projectCharacters.some(hasUnsavedCharacterEdits),

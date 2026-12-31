@@ -2,12 +2,14 @@ import { X } from 'lucide-react';
 import { useSceneStore } from '../store/sceneStore';
 import { hasUnsavedCharacterEdits } from '../utils/character';
 import { useWorkspaceTabs } from '../store/workspaceTabs';
+import { CloseCharacterDialog } from './CloseCharacterDialog';
 
 /** Tab bar above the viewport. Shown only while a character is open. */
 export function ViewportTabs({ characterPath }: { characterPath: string }) {
   const activeTab = useWorkspaceTabs(s => s.activeTab);
   const showTab = useWorkspaceTabs(s => s.showTab);
-  const closeCharacter = useWorkspaceTabs(s => s.closeCharacter);
+  const requestClose = useWorkspaceTabs(s => s.requestCloseCharacter);
+  const closing = useWorkspaceTabs(s => s.closeRequest !== null);
 
   const unsaved = useSceneStore(s => s.projectCharacters.some(c => c.relativePath === characterPath && hasUnsavedCharacterEdits(c)));
 
@@ -36,7 +38,7 @@ export function ViewportTabs({ characterPath }: { characterPath: string }) {
         </button>
         <button
           type="button"
-          onClick={closeCharacter}
+          onClick={requestClose}
           title={`Close ${characterName}`}
           aria-label={`Close ${characterName}`}
           className="workspace-tab-close mr-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded"
@@ -44,6 +46,7 @@ export function ViewportTabs({ characterPath }: { characterPath: string }) {
           <X size={13} aria-hidden="true" />
         </button>
       </div>
+      {closing && <CloseCharacterDialog characterPath={characterPath} characterName={characterName} />}
     </div>
   );
 }

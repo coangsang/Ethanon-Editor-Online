@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useSceneStore } from "./sceneStore";
+import { hasUnsavedCharacterEdits } from "../utils/character";
 
 type WorkspaceTabs = 'scene' | 'character';
 
@@ -7,24 +8,44 @@ interface WorkspaceTabsState {
     //State
     characterPath: string | null;
     activeTab: WorkspaceTabs;
+    /** Set while the user is asked about unsaved edits; `next` is the character to open instead, or null for none. */
+    closeRequest: { next: string | null } | null;
 
     //Action
+    /** Opens a character in place of the open one, which asks first when it has unsaved edits. */
     openCharacter: (relativePath: string) => void;
+    /** Closes the tab, but asks first when the character has unsaved edits. */
+    requestCloseCharacter: () => void;
+    cancelClose: () => void;
+    /** Carries out the pending request, once the edits are saved or discarded. */
+    finishClose: () => void;
+    /** Closes the tab without asking. */
     closeCharacter: ()=>void;
     showTab: (tab: WorkspaceTabs) =>void;
 }
 
+const hasUnsavedEdits = (path: string | null) =>
+    useSceneStore.getState().projectCharacters.some(c => c.relativePath === path && hasUnsavedCharacterEdits(c));
+
+/** State with this character open in front, or only the scene for null. */
+const showing = (characterPath: string | null) =>
+    ({ characterPath, activeTab: characterPath === null ? 'scene' : 'character', closeRequest: null }) as const;
+
 export const useWorkspaceTabs = create<WorkspaceTabsState> (
-    set =>({
+    (set, get) =>({
         characterPath: null,
         activeTab: 'scene',
+        closeRequest: null,
         openCharacter: relativePath=>
-            set({characterPath: relativePath, activeTab: 'character'}),
+            set(hasUnsavedEdits(get().characterPath) && relativePath !== get().characterPath
+                ? {closeRequest: {next: relativePath}}
+                : showing(relativePath)),
+        requestCloseCharacter: () =>
+            set(hasUnsavedEdits(get().characterPath) ? {closeRequest: {next: null}} : showing(null)),
+        cancelClose: () => set({closeRequest: null}),
+        finishClose: () => set(s => s.closeRequest ? showing(s.closeRequest.next) : {}),
         showTab: tab => set({activeTab: tab}),
-        closeCharacter: () => set({
-            characterPath: null,
-            activeTab: 'scene'
-        })
+        closeCharacter: () => set(showing(null))
 }))
 
 // The open file can be gone after a refresh or after opening another project; the scene is shown then.

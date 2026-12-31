@@ -6,10 +6,12 @@ const BUTTON = 'inspector-button px-3 py-1 text-xs enabled:cursor-pointer transi
 
 /**
  * Asks before writing a character file, because every scene that uses the file changes with it.
- * Rendered inside the Inspector, whose styles give it its colors.
+ * Must be inside an `inspector-ui` element, whose styles give it its colors.
+ *
+ * `onSaved` replaces what happens after a save: by default the dialog closes and a new file is opened.
  */
-export function SaveCharacterDialog({ characterPath, unsaved, onClose }: {
-  characterPath: string; unsaved: boolean; onClose: () => void;
+export function SaveCharacterDialog({ characterPath, unsaved, onClose, onSaved }: {
+  characterPath: string; unsaved: boolean; onClose: () => void; onSaved?: () => void;
 }) {
   const saveCharacter = useSceneStore(s => s.saveCharacter);
   const saveCharacterAs = useSceneStore(s => s.saveCharacterAs);
@@ -35,7 +37,7 @@ export function SaveCharacterDialog({ characterPath, unsaved, onClose }: {
     setError(null);
     try {
       await save();
-      onClose();
+      (onSaved ?? onClose)();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setSaving(false);
@@ -51,7 +53,10 @@ export function SaveCharacterDialog({ characterPath, unsaved, onClose }: {
         onSubmit={event => {
           event.preventDefault();
           if (saving || !filename?.trim()) return;
-          void run(async () => openCharacter(await saveCharacterAs(characterPath, filename)));
+          void run(async () => {
+            const created = await saveCharacterAs(characterPath, filename);
+            if (!onSaved) openCharacter(created);
+          });
         }}
         className="inspector-section w-full max-w-md rounded-lg border p-4 shadow-xl flex flex-col gap-3"
       >

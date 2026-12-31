@@ -71,6 +71,14 @@ export function editCharacter(
   };
 }
 
+/** Puts the character back to its saved values and drops its steps. */
+export function discardCharacter({ projectCharacters, characterHistories }: CharacterState, relativePath: string): CharacterState {
+  return {
+    projectCharacters: projectCharacters.map(c => c.relativePath === relativePath ? { ...c, objects: c.savedObjects ?? c.objects } : c),
+    characterHistories: Object.fromEntries(Object.entries(characterHistories).filter(([path]) => path !== relativePath)),
+  };
+}
+
 /** Moves the character one step back or forward. */
 export function stepCharacter(
   { projectCharacters, characterHistories }: CharacterState,
